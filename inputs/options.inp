@@ -5,6 +5,7 @@ ID          !                                                              > OBS
 RELAXUF     !                                                              > 0.1
 SSCONVUF     !                                                             > 1E-2
 ERRORUF      !                                                             > 1E-2
+ERRORWF      !                                                             > 1E-8
 END
 
 ID          !                                                              > STEADY

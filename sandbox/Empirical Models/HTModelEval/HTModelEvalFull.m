@@ -20,7 +20,7 @@ import Solvers.Obstruction.WallHT.ftoglass_ann_optim
 % -------------------------------------------------------------------------
 % CONTROL FLAGS & FILTER CONFIGURATION (EDIT FILTERING HERE)
 % -------------------------------------------------------------------------
-filter_outliers = true; % Set to 'true' to enable wake width & TC outlier filtering
+filter_outliers = false; % Set to 'true' to enable wake width & TC outlier filtering
 
 % 1. Parameters to exclude ENTIRELY (All 5 thermocouples discarded and set to NaN)
 full_exclude_params = { ...

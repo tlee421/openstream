@@ -155,11 +155,13 @@ classdef Model < Inputs.Input
 
         % Obstruction solver models
         
-        OBSWSPLIT        (1,1) InputEnums.OBSWSPLIT                        = 'SCALAR'                        % Mass division at obstruction closure model
-        OBSWSPLITSCALAR  (1,1) double  {mustBeNonnegative}                 = 0.5                             % Ratio of mass incipient on the obstruction that travels into the wake
+        OBSWSPLIT        (1,1) InputEnums.OBSWSPLIT                        = 'COEFFICIENT'                        % Mass division at obstruction closure model
+        VELPROFILE       (1,1) InputEnums.VELPROFILE                       = 'NUSSELT'                       % Assumed velocity profile used with base film OBSWSPLIT model
+        OBSWSPLITCOEF    (1,1) double  {mustBeInRange(OBSWSPLITCOEF, 0, 1)}= 0.53                            % Ratio of mass incipient on the obstruction that travels into the wake
         WAKEWIDTH        (1,1) InputEnums.WAKEWIDTH                        = 'OBSWIDTH'                      % Wake track width
         DRYWAKEWIDTH     (1,1) InputEnums.DRYWAKEWIDTH                     = 'TWOTRACK'                      % Dry wake width model
         WLDRY            (1,1) double  {mustBeNonnegative}                 = 1E-4                            % Film mass flow rate per unit perimter that dryout occurs at
+        NNODESWAKE       (1,1) double  {mustBeInteger,mustBeNonnegative}   = 0                               % Number of axial nodes in the post-obstruction (wake) segment. 0 keeps the same node spacing as the rest of the channel (set by NNODES)
 
         % Wall heat transfer models
         WALLSHAPE  (1,1) InputEnums.WALLSHAPE                              = 'PLANAR'                        % Wall Geometry shape, either 'PLANAR' or 'CYLINDRICAL'
@@ -168,9 +170,9 @@ classdef Model < Inputs.Input
         WWALL      (1,1) double  {mustBePositive,mustBeNonempty}           = 0.036                           % Width of wall HT is occuring on [m]
         TAMB       (1,1) double  {mustBePositive,mustBeNonempty}           = 293.15                          % Ambient temperature [K]
         
-        MNODEHT          double  {mustBeScalarOrEmpty,mustBeInteger,mustBePositive}...                       % Number of nodes in lateral (x) direction in HT model 
+        MNODEHT    (1,1) double  {mustBeScalarOrEmpty,mustBeInteger,mustBePositive}...                       % Number of nodes in lateral (x) direction in HT model 
                                                                            = 100
-        NNODEHT          double  {mustBeScalarOrEmpty,mustBeInteger,mustBePositive}...                       % Number of nodes in thicknesss (y) direction in HT model
+        NNODEHT    (1,1) double  {mustBeScalarOrEmpty,mustBeInteger,mustBePositive}...                       % Number of nodes in thicknesss (y) direction in HT model
                                                                            = 100
 
 

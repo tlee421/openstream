@@ -2120,6 +2120,13 @@ classdef Mixture < Solvers.AbstractField
             % If this mixture is a subset, use the full mixture results
             if ~isempty(mix.mixFull)
                 oafIdx = mix.mixFull.OAFIDX();
+                if mix.isResampledSubset()
+                    % Subset nodes do not coincide with the full nodes:
+                    % last subset node at or below the onset elevation
+                    oafIdx = find(mix.Z <= mix.mixFull.Z(oafIdx), 1, 'last');
+                    if isempty(oafIdx), oafIdx = 1; end
+                    return
+                end
                 if oafIdx > mix.NZ
                     oafIdx = mix.NZ;
                 end
@@ -2186,6 +2193,16 @@ classdef Mixture < Solvers.AbstractField
             if nargin < 2, zIdx = (1:mix(1).NZ).'; end
 
             if ~isempty(mix.mixFull)
+                if mix.isResampledSubset()
+                    % Subset nodes do not coincide with the full nodes:
+                    % interpolate the full-solution function at the
+                    % (fractional) full-solution index of each subset node
+                    afFull  = mix.mixFull.AFFNC();
+                    fullIdx = mix.solver.zIdx_offset + (zIdx-1).*(mix.DZ/mix.mixFull.DZ);
+                    afFnc = interp1((1:numel(afFull)).', afFull, fullIdx, 'linear', 'extrap');
+                    afFnc = reshape(afFnc, size(zIdx));
+                    return
+                end
                 zIdx = zIdx + mix.solver.zIdx_offset;
                 afFnc = mix.mixFull.AFFNC(zIdx);
                 return
@@ -2220,14 +2237,25 @@ classdef Mixture < Solvers.AbstractField
 
             if nargin < 4, zIdx = (1:mix(1).NZ).'; end
 
-            if ~isempty(mix.mixFull)
+            if ~isempty(mix.mixFull) && ~mix.isResampledSubset()
                 zIdx = zIdx + mix.solver.zIdx_offset - 1;
                 afDistr = mix.mixFull.AFDISTR(param1,param2,zIdx);
                 return
             end
 
+            % Full mixture, or a resampled subset (AFFNC maps the subset
+            % nodes to the full solution)
             affnc = mix.AFFNC(zIdx);
             afDistr = (1-affnc).*param1 + affnc.*param2;
+        end
+
+        function tf = isResampledSubset(mix)
+            %ISRESAMPLEDSUBSET True if this mixture is a subset of a full
+            % solution whose nodes were resampled (different node length),
+            % see :meth:`Solvers.Mixture.MixtureSolver.subset`.
+
+            tf = ~isempty(mix.mixFull) && ...
+                 abs(mix.DZ - mix.mixFull.DZ) > 1E-12*max(mix.DZ, mix.mixFull.DZ);
         end
         
     end

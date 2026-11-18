@@ -1251,11 +1251,18 @@ classdef MixtureSolver < Solvers.AbstractSolver
             %
             %   start_zIdx: zIdx of first axial node, inclusive
             %   subsetSize: size of subset
+            %   opts.numNodes: (optional) number of axial nodes of the
+            %       subset. By default the subset keeps the nodes of the
+            %       full solution (subsetSize nodes). When numNodes differs
+            %       from subsetSize, the subset spans the same elevations
+            %       but the solution is interpolated onto numNodes
+            %       uniformly spaced nodes.
             arguments
                 mixSolver
                 start_zIdx
                 subsetSize
                 opts.inputSet (1,1) Inputs.InputSet
+                opts.numNodes double {mustBeScalarOrEmpty} = []
             end
 
             % Create copy of solver
@@ -1280,6 +1287,30 @@ classdef MixtureSolver < Solvers.AbstractSolver
             % update boundary condition
             solverSubset.boundaryConditions.WPOWER = solverSubset.boundaryConditions.WPOWER(subset_zIdx,:,:);
             solverSubset.boundaryConditions.HFLUX = solverSubset.boundaryConditions.HFLUX(subset_zIdx,:,:);
+
+            % Resample the subset onto a different number of nodes if requested
+            resample = ~isempty(opts.numNodes) && opts.numNodes ~= subsetSize;
+            if resample
+                if opts.numNodes < 2 || opts.numNodes ~= round(opts.numNodes)
+                    error("MIXTURESOLVER:SubsetNumNodesError", ...
+                        "numNodes must be an integer of at least 2.");
+                end
+                zOld  = solverSubset.Z;                                     % [m] Full-solution nodes in the subset
+                zNew  = linspace(zOld(1), zOld(end), opts.numNodes).';      % [m] Resampled nodes
+                dzNew = (zOld(end)-zOld(1))/(opts.numNodes-1);              % [m] Resampled node length
+                dzRatio = dzNew/mixSolver.DZ;                               % [-] Node length ratio (per-node quantities scale with it)
+
+                % NOTE: solverSubset.Z/NZ/DZ are switched to the resampled
+                % nodes at the end of this function. The mixture copies
+                % below are first cut down on the full-solution nodes
+                % (their property setters rely on a consistent NZ), then
+                % interpolated by resampleMixture.
+
+                solverSubset.boundaryConditions.HFLUX = ...
+                    interp1(zOld, solverSubset.boundaryConditions.HFLUX, zNew);
+                solverSubset.boundaryConditions.WPOWER = ...
+                    interp1(zOld, solverSubset.boundaryConditions.WPOWER, zNew).*dzRatio;
+            end
 
             % Make copy of mixtureInit at each timestep
             for tIdx = 1:length(solverSubset.mixtureInit)
@@ -1317,12 +1348,17 @@ classdef MixtureSolver < Solvers.AbstractSolver
                     end
                 end
 
+                % Interpolate onto the resampled nodes
+                if resample
+                    Solvers.Mixture.MixtureSolver.resampleMixture(mixCopy, propNames, zOld, zNew, dzNew, dzRatio);
+                end
+
                 % Set liquid and vapor reference
                 mixCopy.liquid = Solvers.Mixture.Liquid(mixCopy);
                 mixCopy.vapor = Solvers.Mixture.Vapor(mixCopy);
 
                 % TODO: Create updated fluid property
-                
+
                 % save
                 solverSubset.mixtureInit(tIdx) = mixCopy;
 
@@ -1365,6 +1401,11 @@ classdef MixtureSolver < Solvers.AbstractSolver
                     end
                 end
 
+                % Interpolate onto the resampled nodes
+                if resample
+                    Solvers.Mixture.MixtureSolver.resampleMixture(mixCopy, propNames, zOld, zNew, dzNew, dzRatio);
+                end
+
                 % Set liquid and vapor reference
                 mixCopy.liquid = Solvers.Mixture.Liquid(mixCopy);
                 mixCopy.vapor = Solvers.Mixture.Vapor(mixCopy);
@@ -1374,6 +1415,74 @@ classdef MixtureSolver < Solvers.AbstractSolver
 
             end
 
+            % Switch the subset solver to the resampled nodes
+            if resample
+                solverSubset.Z  = zNew;
+                solverSubset.NZ = opts.numNodes;
+                solverSubset.DZ = dzNew;
+            end
+
+        end
+
+    end
+
+    methods (Static, Access = private)
+
+        function resampleMixture(mix, propNames, zOld, zNew, dzNew, dzRatio)
+            %RESAMPLEMIXTURE Interpolate a subset mixture onto new axial nodes.
+            %
+            %   mix:       Mixture object already cut down to the subset nodes zOld
+            %   propNames: Names of the axial vector properties of mix
+            %   zOld:      [m] Elevations of the full-solution nodes in the subset
+            %   zNew:      [m] Elevations of the resampled nodes
+            %   dzNew:     [m] Resampled node length
+            %   dzRatio:   [-] Resampled / full-solution node length
+            %
+            %   Flow properties (HFLUX, W, P, H) are interpolated linearly.
+            %   Per-node pressure drops (DP) are interpolated and scaled by
+            %   the node length ratio. Iteration tracking values (ITR) take
+            %   the value of the nearest full-solution node.
+
+            nOld = numel(zOld);
+
+            for propIdx = 1:length(propNames)
+                name = propNames{propIdx};
+                val  = mix.(name);
+
+                % Switch the mixture to the resampled nodes just before H
+                % is set: the H setter recalculates the dependent
+                % properties at all NZ nodes, and needs HFLUX, W and P
+                % (earlier in propNames) already resampled.
+                if name == "H"
+                    mix.Z  = zNew;
+                    mix.NZ = numel(zNew);
+                    mix.DZ = dzNew;
+                end
+                if isstruct(val)
+                    fNames = fieldnames(val);
+                    for fIdx = 1:length(fNames)
+                        v = val.(fNames{fIdx});
+                        if size(v,1) ~= nOld
+                            continue
+                        end
+                        if name == "DP"
+                            val.(fNames{fIdx}) = interp1(zOld, v, zNew).*dzRatio;
+                        else
+                            val.(fNames{fIdx}) = interp1(zOld, v, zNew, 'nearest');
+                        end
+                    end
+                    mix.(name) = val;
+                elseif size(val,1) == nOld
+                    % W and H have setters that recalculate the dependent
+                    % properties at all nodes when the size changes.
+                    mix.(name) = interp1(zOld, val, zNew);
+                end
+            end
+
+            % Make sure the mixture is on the resampled nodes
+            mix.Z  = zNew;
+            mix.NZ = numel(zNew);
+            mix.DZ = dzNew;
         end
 
     end

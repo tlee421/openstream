@@ -6,7 +6,7 @@ classdef OBSWSPLIT
     %
     % Models:
     %
-    % - SCALAR   — Ratio of film mass incipient upon obstruction that makes its way into the wake. 
+    % - COEFFICIENT   — Ratio of film mass incipient upon obstruction that makes its way into the wake. 
     %              Valid range of this closure is between 0-1, with 0 indicating no mass travels around obs.
     %              A value of 1 represents all incipient film mass travling into the wake, as if the obs isnt there at all.
     %
@@ -14,7 +14,7 @@ classdef OBSWSPLIT
     %              A nusselt velocity profile is assumed to compute the mass flow rate of basefilm at a thickness specified by BASEYPLUS.
 
     enumeration
-        SCALAR                 % Film mass division is a user defined scalar
-        BASEFILM               % Basefilm travels into wake model
+        COEFFICIENT                 % Film mass division is a user defined coefficient
+        BASEFILM                    % Basefilm travels into wake model
     end
 end

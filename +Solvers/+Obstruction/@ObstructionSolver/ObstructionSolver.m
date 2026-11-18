@@ -18,6 +18,7 @@ classdef ObstructionSolver < Solvers.AbstractSolver
         solutionSets (:,1) Solvers.Obstruction.SolutionSet
         axialBounds
         axialBoundIndices
+        segmentNumNodes                                                                % [-] Number of axial nodes in each segment
         spanBounds
 
      end
@@ -69,8 +70,12 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             obsSolver.axialBounds = [0 axialBounds obsSolver.inputSet.geometry.LENGTH];
             obsSolver.spanBounds = [0 spanBounds wallPerim];
 
-            % Split inputSet into axial segments
-            [obsSolver.inputSet, obsSolver.axialBoundIndices] = obsSolver.inputSet.SplitByAxialPosition(obsSolver.axialBounds);
+            % Split inputSet into axial segments. The post-obstruction
+            % (wake) segment can have its own number of axial nodes
+            % (model.NNODESWAKE); 0 keeps the full-channel node spacing.
+            segmentNumNodesOverride = [0 0 obsSolver.inputSet.model.NNODESWAKE];
+            [obsSolver.inputSet, obsSolver.axialBoundIndices, obsSolver.segmentNumNodes] = ...
+                obsSolver.inputSet.SplitByAxialPosition(obsSolver.axialBounds, segmentNumNodesOverride);
 
             % Store solver type
             obsSolver.solverType = solverType;
@@ -105,9 +110,6 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             % Solve un-obstructed mixture solver
             mixSolver_unObs = Solvers.Mixture.MixtureSolver(obsSolver.originalInputset);
             mixSolver_unObs.solve();
-
-            % Split the solution into three parts: 
-            
             
             % 1. Before the obstruction
             obsSolver.solutionSets(1) = SolutionSet( ...
@@ -196,7 +198,10 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             % Subset of mixSolver for post-obstruction segment (use un-obstructed solution grid)
             subset_StartIdx = obsSolver.axialBoundIndices(1,3);
             subset_length = diff(obsSolver.axialBoundIndices(:,3))+1;
-            mixSolver(3) = mixSolver_unObs.subset(subset_StartIdx, subset_length, "inputSet", obsSolver.inputSet(3));
+            % If the segment has its own number of nodes (model.NNODESWAKE),
+            % the un-obstructed solution is interpolated onto those nodes
+            mixSolver(3) = mixSolver_unObs.subset(subset_StartIdx, subset_length, ...
+                "inputSet", obsSolver.inputSet(3), "numNodes", obsSolver.segmentNumNodes(3));
 
             % Create mixture solver if another solver is used
             if obsSolver.solverType ~= InputEnums.SOLVER.MIXTURE                
@@ -337,10 +342,10 @@ classdef ObstructionSolver < Solvers.AbstractSolver
                     hflux = solver.film.HFLUX(zIdx,wallIdx+1);             % [W/m^2] wall heat flux within the wake
                     z_ini = solver.Z(1);                                   % [m] axial position at first node post obstruction
                     L_obs = solver.Z(zIdx) - z_ini;                        % [m] axial distance from obstruction to node at zIdx
+                    Bo_wake = hflux .* w_wake .* L_obs/ (m_dot_wake_ini * hfg); % [-] Wake boiling number
 
-                    Bo_obs = hflux .* w_wake .* L_obs/ (m_dot_wake_ini * hfg); % [-] Wake boiling number
-
-                    wake_ratio_func = -5 + 0.0058*Bo_obs + (6.3325 * Bo_obs.^1.6617)./(0.1719^1.6617 + Bo_obs.^1.6617); %Empirical curve fit for wake ratio as a function of Bo_obs
+                   
+                    wake_ratio_func = -5 + 0.0058*Bo_wake + (6.3325 * Bo_wake.^1.6617)./(0.1719^1.6617 + Bo_wake.^1.6617); %Empirical curve fit for wake ratio as a function of Bo_obs
                     wake_ratio = max(0, wake_ratio_func);                  %limit wake ratio to a minimum value of 0
 
                     dryWakeWidth = w_wake * wake_ratio;                    %[m] dry wake width

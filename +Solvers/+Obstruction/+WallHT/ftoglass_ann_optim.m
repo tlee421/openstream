@@ -4,7 +4,7 @@ function[x_full,y,T_full,T_center,q_bot_full,q_bot_total,q_top_full,q_top_total,
         %N = [-] number of y-nodes
         %W = [m] half width of wall
         %H = [m] thickness of wall
-        %k = [W/m-K] thermal conductivity of 304SS source: https://asm.matweb.com/search/specificmaterial.asp?bassnum=mq304a
+        %k = [W/m-K] thermal conductivity 
         %q_flux = [W/m^2] heat flux into fluid
         %w_free = [m] total width of free stream
         %htc_wake = [W/m^2-K] average HTC for wake

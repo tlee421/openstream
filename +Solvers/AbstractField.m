@@ -271,6 +271,8 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                             % look at inputset.obs for hints, FOR NOW
                             % TODO: if there are more than 1 obstruction,
                             %       major changes will be needed.
+
+                            %Check that the number of walls in our target obj is not equal to the source obj, this indicates we are transitioning to the two track zone
                             if size(targetObj(i).(propNames{j}), 2) ~= size(srcObj(i).(propNames{j}), 2)
 
                                 % TODO: Check if an obs exists
@@ -300,9 +302,9 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                                     if propNames{j} == 'W' 
                                         %Closure relations for mass division at the obstruction
                                         switch srcObj.inputSet.model.OBSWSPLIT
-                                            case InputEnums.OBSWSPLIT.SCALAR
+                                            case InputEnums.OBSWSPLIT.COEFFICIENT
                                             %Assume mass split at obstruction is a scalar value
-                                            massSplit = srcObj.inputSet.model.OBSWSPLITSCALAR;      %Assign scalar value for ratio of incipient mass that enters wake
+                                            massSplit = srcObj.inputSet.model.OBSWSPLITCOEF;      %Assign coefficient for ratio of incipient mass that enters wake
     
                                             case InputEnums.OBSWSPLIT.BASEFILM
                                             %Assume all base film travels into the wake with assumed Nusselt velocity profile. Use BASEYPLUS to set cutoff for where basefilm ends. 
@@ -316,9 +318,16 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                                             thick = thick_array(end,wallID);                    %Film thickness at end of last soluation for the wall with the obs on it
 
                                             eta = baseThick/thick;                              % Ratio of basefilm thickness to film thickness
-
-                                            %massSplit = (3*eta^2 - eta^3)/2;                    % Ratio of mass in basefilm to totall mass according to Nusselt velocity profile
-                                            massSplit = eta;
+                                            eta = min(eta, 1);                                  % Base film cannot be thicker than the film: limits massSplit to <= 1 for every profile
+                                            switch srcObj.inputSet.model.VELPROFILE
+                                                case InputEnums.VELPROFILE.NUSSELT
+                                                    massSplit = (3*eta^2 - eta^3)/2;                    % Ratio of mass in basefilm to totall mass according to Nusselt velocity profile
+                                                case InputEnums.VELPROFILE.LINEAR
+                                                    massSplit = eta^2;                                  % Assumed linear velocity profile 
+                                                case InputEnums.VELPROFILE.UNIFORM
+                                                    massSplit = eta;                                    % Assume constant velocity profile
+                                            end
+                                           
                                         end
                                         %Ratio of mass that enters wake to total mass
                                         wakeMassRatio= massSplit * perimRatio;
@@ -329,10 +338,10 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                                     elseif propNames{j} == 'U'
                                         %Scale velocity value according to equilibriums model assumption (tau_i = tau_w)
                                         %This is not meant to be exact but, rather to initialize the velocity post obs to a more representative value than the pre obs velocity
-    
-                                        %Ratio of volumetric flowrates post and pre obs
-                                        q_ratio = wakeMassRatio * wallPerim/wakeWidth; 
-                                        % Scale velocity relative to change in volumetric flow rate based on equilibriums assumption
+                                        
+                                        % Compute ratio of flow rate per unit perim
+                                        q_ratio = wakeMassRatio * wallPerim/wakeWidth;
+                                        % Scale initial velocity relative to mass deficit parameter squared 
                                         v_ratio = q_ratio ^ (1/2);
                                         %Store as array of multipliers, assume free stream velocity is unchanged
                                         v_ratios = [1 , v_ratio];

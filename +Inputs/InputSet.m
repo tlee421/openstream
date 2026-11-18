@@ -155,20 +155,35 @@ classdef InputSet
             inputSet.bc = inputSet.bc.applySolverDependentProperties(solverName);
         end
 
-        function [inputSets, segmentBoundIndicies] = SplitByAxialPosition(obj, axialPositions)
+        function [inputSets, segmentBoundIndicies, segmentNumNodes] = SplitByAxialPosition(obj, axialPositions, segmentNumNodesOverride)
             % SPLITBYAXIALPOSITION Splits an inputSet by axialPositions
             %
             %   This function allows a simulation to be split up into
             %   multiple segments. The motivation for this function is the
             %   development of the Obstruction Solver, where a flow
             %   obstruction divides a flow into three segments:
-            %       1) Pre-obstruction, 
+            %       1) Pre-obstruction,
             %       2) Along-obstruction, and
             %       3) Post-obstruction (wake)
             %
-            %   Currently, this function assumes uniform axial node
-            %   distribution. This assumption can pose an issue later on,
-            %   if/when non-uniform node distributions are implemented.
+            %   By default every segment keeps the uniform node spacing of
+            %   the full channel (model.NNODES), so each segment is a slice
+            %   of the full-channel grid given by segmentBoundIndicies.
+            %
+            %   segmentNumNodesOverride (optional) sets the number of axial
+            %   nodes of individual segments, one entry per segment. An
+            %   entry of 0 or NaN keeps the default. An overridden segment
+            %   keeps its start/end positions (still given by
+            %   segmentBoundIndicies on the full-channel grid) but is
+            %   discretized with the requested number of uniformly spaced
+            %   nodes; its heat flux is interpolated from the full-channel
+            %   grid.
+            %
+            %   segmentNumNodes returns the number of nodes of each segment.
+
+            if nargin < 3
+                segmentNumNodesOverride = [];
+            end
 
             % (0) Checks
             % TODO: If first position ~= 1, error
@@ -220,9 +235,35 @@ classdef InputSet
             % Create and implicitly initialize Mixture solver instance
             mix = Solvers.Mixture.MixtureSolver(obj);
 
-            % Determine segment lengths
+            % Determine segment lengths (from the full-channel grid)
             nodeLength = mix.DZ;
             segmentLengths = nodeLength .* (segmentNumNodes-1);
+
+            % Node length of each segment (full-channel node length unless
+            % the node count of the segment is overridden below)
+            segmentNodeLengths = repmat(nodeLength, 1, totalNumSegments);
+
+            % Apply node count overrides. The segment bounds and lengths
+            % stay as they are; only the number of nodes (and so the node
+            % length) of the overridden segments changes.
+            if ~isempty(segmentNumNodesOverride)
+                if numel(segmentNumNodesOverride) ~= totalNumSegments
+                    error("INPUTSET:SegmentNumNodesError", ...
+                        "segmentNumNodesOverride must have one entry per segment (%d).", totalNumSegments);
+                end
+                for i=1:totalNumSegments
+                    n = segmentNumNodesOverride(i);
+                    if isnan(n) || n == 0
+                        continue
+                    end
+                    if n < 2 || n ~= round(n)
+                        error("INPUTSET:SegmentNumNodesError", ...
+                            "Segment %d: the number of nodes must be an integer of at least 2.", i);
+                    end
+                    segmentNumNodes(i) = n;
+                    segmentNodeLengths(i) = segmentLengths(i) / (n-1);
+                end
+            end
 
             % mix BCs
             mixBC = mix.boundaryConditions;
@@ -242,10 +283,20 @@ classdef InputSet
                 mixBC_HFLUX = mixBC.HFLUX;
                 
                 % store node HFLUX to segmentBC
-                segmentBC.HFLUX = mixBC_HFLUX( ...
-                                        linspace(segmentBoundIndicies(1,i),segmentBoundIndicies(2,i),segmentNumNodes(i)),:,:);
+                segmentFullIdx = segmentBoundIndicies(1,i):segmentBoundIndicies(2,i);
+                if segmentNumNodes(i) == numel(segmentFullIdx)
+                    % Segment nodes coincide with the full-channel nodes
+                    segmentBC.HFLUX = mixBC_HFLUX(segmentFullIdx,:,:);
+                else
+                    % Node count override: interpolate HFLUX from the
+                    % full-channel nodes onto the segment nodes
+                    segmentBC.HFLUX = interp1(segmentFullIdx(:), mixBC_HFLUX(segmentFullIdx,:,:), ...
+                        linspace(segmentFullIdx(1),segmentFullIdx(end),segmentNumNodes(i)).');
+                end
 
-            
+                % Node length in this segment
+                nodeLength = segmentNodeLengths(i);
+
 
                 % Field POWER should be updated to reflect total 
                 % power in segment. 
@@ -301,7 +352,7 @@ classdef InputSet
                 inputSet = obj.copy();
 
                 % Modify number of nodes
-                inputSet.model.setProperty('NNODES', diff(segmentBoundIndicies(:,i))+1);
+                inputSet.model.setProperty('NNODES', segmentNumNodes(i));
 
                 % Modify geometry length
                 % NOTE: Geometry.LENGTH was set to be mustBeNonnegative to

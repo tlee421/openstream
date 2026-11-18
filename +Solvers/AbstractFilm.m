@@ -213,7 +213,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
                     end
         
                 case InputEnums.FILMCROSSFLOW.FTPOTENTIAL
-                    thick = abs(absfilm.THICK(zIdx));   % [m], nz x n_wall
+                    thick = abs(absfilm.THICK(zIdx));    % [m], nz x n_wall
                     C = 0.5;                             % [kg/(s*m^2)] rate coefficient
         
                     for wallIdx = 1:n_wall
@@ -227,7 +227,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
         
                         for k = 1:numel(partners)
                             p = partners(k);
-                            dthick = thick(:,p) - thick_wall;     % partner - wall
+                            dthick = thick(:,p) - thick_wall;         % partner - wall
                             crossflow_in(:,k) = max(C*dthick, 0);     % rate FROM p INTO wall
                         end
         
@@ -244,6 +244,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             if nargin < 3, zIdx = (1:absfilm(1).NZ).'; end
 
             Mtot  = absfilm.MEVAP(zIdx,:)+absfilm.MENT(zIdx)+drop.MDEP(zIdx)+absfilm.MEXCH(zIdx);
+            
         end
 
         function Cw = CW(absfilm,zIdx)
