@@ -1,0 +1,208 @@
+Model|ID|Identifier for the model configuration
+Model|NNODES|
+Model|FLUID|CoolProp fluid identifier
+Model|PROPERTIES|Assumption model for fluid properties selected from :class:`InputEnums.FLUIDPROPERTIES`
+Model|KLOC|Elevation of local perturbations [m]
+Model|WBOILINGXSUB|Equilibrium thermodynamic quality at onset of subcooled wall boiling [-]
+Model|WBOILINGN|Wall boiling function exponent [-]
+Model|WBOILINGXSAT|Equilibrium thermodynamic quality at onset of saturated wall boiling [-]
+Model|OAF|Onset of annular flow model selected from :class:`InputEnums.OAF`
+Model|OAFTRANSITION|Annular flow transition function parameters (sigmoid width/location wrt OAF) [m]
+Model|CBT|Critical Boiling Transition model selected from :class:`InputEnums.CBT`
+Model|CBTMULT|Critical boiling Heat flux multiplier function
+Model|CBTKEFFECT|Grid effect coefficients (:math:`1 + C(1) \exp(C(2) z)`) [-]
+Model|CBTELEVATION|Critical Boiling Transition Elevation [m]
+Model|MFBT|Minimum Film Boiling Transition model selected from :class:`InputEnums.MFBT`
+Model|DTMFB|Minimum film boiling temperature from saturation [K]
+Model|SPMTM|Single-phase wall momentum transfer model selected from :class:`InputEnums.SPMTM`
+Model|FRICTION|Wall friction coefficients [-]
+Model|TPFM|Two-phase friction multiplier model selected from :class:`InputEnums.TPFM`
+Model|KLOSS|Pressure loss coefficients of local perturbations [-]
+Model|TPKM|Two-phase local loss multiplier model selected from :class:`InputEnums.TPKM`
+Model|BTMTM|Boiling transition wall momentum transfer model selected from :class:`InputEnums.BTMTM`
+Model|SPHTM|Single-phase wall heat transfer model selected from :class:`InputEnums.SPHTM`
+Model|DITTUSBOELTERCOEF|Dittus-Boelter coefficients [-]
+Model|TPHTM|Two-phase wall heat transfer model selected from :class:`InputEnums.TPHTM`
+Model|BTHTM|Boiling transition wall heat transfer model selected from :class:`InputEnums.BTHTM`
+Model|MOECKCOEF|Groeneveld-Moeck post-boiling transition model coefficients [-]
+Model|VOID|Void fraction model selected from :class:`InputEnums.VOID`
+Model|SLIP|Phase velocity ratio [-]
+Model|THERMALNONEQ|Thermal non-equilibrium model selected from :class:`InputEnums.THERMALNONEQ`
+Model|THERMALRELAX|Thermal non-equilibrium time relaxation model selected from :class:`InputEnums.THERMALRELAX`
+Model|RELAXX|Interfacial phase change relaxation time thermodynamic quality [-]
+Model|RELAXCONDFO|Interfacial condensation Fourier number array  for THERMALRELAX FOURIERX model [-]
+Model|RELAXEVAPFO|Interfacial evaporation  Fourier number array  for THERMALRELAX FOURIERX model [-]
+Model|RELAXCONDT|Interfacial condensation relaxation time array  for THERMALRELAX TIMEX model [s]
+Model|RELAXEVAPT|Interfacial evaporation  relaxation time array  for THERMALRELAX TIMEX model [s]
+Model|RELAXCONDCOEF|Interfacial condensation time relaxation coefficients for THERMALRELAX HOMOGENEOUS model
+Model|RELAXEVAPCOEF|Interfacial evaporation  time relaxation coefficients for THERMALRELAX HOMOGENEOUS model
+Model|RELAXCONDFOCOEF|Interfacial condensation time relaxation coefficients for THERMALRELAX FOURIER model
+Model|RELAXEVAPFOCOEF|Interfacial evaporation  time relaxation coefficients for THERMALRELAX FOURIER model
+Model|KTRELAX|Thermal relaxation time at local perturbations [s]
+Model|NEARWALLRATIO|Near-wall mass flow distribution ratio [-]
+Model|NEARWALLEQOAF|Near-wall equilibrium at onset of annular two-phase flow
+Model|NEARWALLH|Near-wall equilibrium enthalpy model selected from :class:`InputEnums.NEARWALLH`
+Model|NEARWALLHRATIO|Near-wall equilibrium enthalpy ratio [-]
+Model|NEARWALLRELAX|Near-wall energy transfer time relaxation model selected from :class:`InputEnums.NEARWALLRELAX`
+Model|NEARWALLRELAXX|Near-wall exchange relaxation time thermodynamic quality [-]
+Model|NEARWALLRELAXT|Near-wall energy transfer relaxation time array [s]
+Model|NEARWALLRELAXCOEF|Near-wall energy transfer time relaxation coefficients for void option
+Model|INTLENGTH|Interfacial length scale model selected from :class:`InputEnums.INTLENGTH`
+Model|INTAREA|Interfacial area model selected from :class:`InputEnums.INTAREA`
+Model|INTLENGTHVCST|Dispersed gas    constant interfacial length scale [m]
+Model|INTLENGTHLCST|Dispersed liquid constant interfacial length scale [m]
+Model|LOCRELVEL|Local relative phase velocity model selected from :class:`InputEnums.LOCRELVEL`
+Model|RELVELCST|Multiplication factor to the local relative velocity [-]
+Model|MOMENTLIQUID|Liquid momentum conservation model selected from :class:`InputEnums.MOMENTLIQUID`
+Model|MOMENTGAS|Gas momentum conservation model selected from :class:`InputEnums.MOMENTGAS`
+Model|DROPDRAG|Drop drag model selected from :class:`InputEnums.DROPDRAG`
+Model|DROPDRAGCOEF|Drop constant drag coefficient [-]
+Model|BUBBLEDRAG|Bubble drag model selected from :class:`InputEnums.BUBBLEDRAG`
+Model|BUBBLEDRAGCOEF|Bubble constant drag coefficient [-]
+Model|INTNU|Interfacial heat transfer model selected from :class:`InputEnums.INTNU`
+Model|INTNUVCST|Dispersed gas    constant interfacial Nusselt number [-]
+Model|INTNULCST|Dispersed liquid constant interfacial Nusselt number [-]
+Model|RANZMARSHALLVCST|Dispersed gas    Ranz-Marshall coefficients [-]
+Model|RANZMARSHALLLCST|Dispersed liquid Ranz-Marshall coefficients [-]
+Model|INTTRANSH|Interfacial enthalpy transfer model selected from :class:`InputEnums.INTTRANSH`
+Model|POSFILM|Positive film flow rate/thickness model
+Model|OAFENTRAINED|Entrained drop model at onset of annular flow selected from :class:`InputEnums.OAFENTRAINED`
+Model|OAFDROPRATIO|Drop/Liquid mass ratio at onset of annular flow [-]
+Model|DEPOSITION|Drop deposition model selected from :class:`InputEnums.DEPOSITION`
+Model|DEPENHANCEMENT|Drop deposition enhancement model due to local perturbations selected from :class:`InputEnums.DEPENHANCEMENT`
+Model|KBLOCKRATIO|Blockage ratios of local perturbations [-]
+Model|KTUNING|Drop deposition enhancement tuning coefficients [-]
+Model|ENTRAINMENT|Film entrainment model selected from :class:`InputEnums.ENTRAINMENT`
+Model|OKAWACOEFS|Coefficients of Okawa entrainment model [-]
+Model|MOMENTFILM|Film momentum conservation model selected from :class:`InputEnums.MOMENTFILM`
+Model|VAPORFRIC|Vapor friction model selected from :class:`InputEnums.VAPORFRIC`
+Model|VAPORFRICCST|Vapor friction constant [-]
+Model|THINFILMFRIC|Thin film wall friction model selected from :class:`InputEnums.THINFILMFRIC`
+Model|RETRANSITION|Reynolds number at which wall friction factor transitions from laminar to turbulent
+Model|THINFILMTHICK|Minimum thin film thickness [m]
+Model|FWLAM|Numerator in laminar wall friction equation [m]
+Model|MINSTABLETHICK|Minimum stable film thickness before ruprture [m]
+Model|FILMCROSSFLOW|Film exchange between walls model selected from :class: 'InputEnums.FILMCROSSFLOW
+Model|MOMENTDROP|Drop momentum conservation model selected from :class:`InputEnums.MOMENTDROP`
+Model|DROPSLIP|Drop/vapor velocity ratio [-]
+Model|DROPDIAM|Drop diameter [m]
+Model|OAFFILMSPLIT|Film mass flow split model at onset of annular flow selected from :class:`InputEnums.OAFFILMSPLIT`
+Model|OAFBASERATIO|Base/Film mass ratio at onset of annular flow [-]
+Model|BASEEQTHICK|Equilibrium base film thickness model selected from :class:`InputEnums.BASEEQTHICK`
+Model|BASEEQTHICKCOEF|Equilibrium base film thickness coefficients [-]
+Model|BASEYPLUS|Equilibrium base film y+ value [-]
+Model|RELAXTB|Base film / wave mass exchange relaxation time [s]
+Model|WAVEMIXCOEF|Base film / wave turbulent mixing coefficient
+Model|WAVEFREQUENCY|Wave number density model selected from :class:`InputEnums.WAVEFREQUENCY`
+Model|EQSTROUHAL|Equilibrium wave Strouhal number model selected from :class:`InputEnums.EQSTROUHAL`
+Model|EQSTROUHALCOEF|Equilibrium wave Strouhal number coefficients [-]
+Model|RELAXTW|Wave number density relaxation time [s]
+Model|CSTWAVEFREQ|Imposed constant wave frequency [Hz]
+Model|MOMENTBASE|Base film momentum conservation model selected from :class:`InputEnums.MOMENTBASE`
+Model|MOMENTWAVE|Wave momentum conservation model selected from :class:`InputEnums.MOMENTWAVE`
+Model|WAVEBASEINT|Wave / base film interfacial momentum transfer model selected from :class:`InputEnums.WAVEBASEINT`
+Model|SHAPEFACTORCOEF|Wave shape factor coefficients [-]
+Model|WAVEDRAGCOEF|Wave drag coefficient [-]
+Model|THINWAVETHICK|Minimum thin wave thickness [m]
+Model|OBSWSPLIT|Mass division at obstruction closure model
+Model|VELPROFILE|Assumed velocity profile used with base film OBSWSPLIT model
+Model|OBSWSPLITCOEF|Ratio of mass incipient on the obstruction that travels into the wake
+Model|WAKEWIDTH|Wake track width
+Model|DRYWAKEWIDTH|Dry wake width model
+Model|WLDRY|Film mass flow rate per unit perimter that dryout occurs at
+Model|NNODESWAKE|Number of axial nodes in the post-obstruction (wake) segment. 0 keeps the same node spacing as the rest of the channel (set by NNODES)
+Model|WALLSHAPE|Wall heat transfer models
+Model|WALLTHICK|Thickness of wall [m]
+Model|KWALL|Wall thermal conductivity [W/m-K]
+Model|WWALL|Width of wall HT is occuring on [m]
+Model|TAMB|Ambient temperature [K]
+Model|MNODEHT|Number of nodes in lateral (x) direction in HT model
+Model|NNODEHT|Number of nodes in thicknesss (y) direction in HT model
+Model|G|Gravitational acceleration [m/s^2]
+Model|SOLVERDEPENDENTPROPS|
+Model|extra|Stores unused input entries for reference or debugging
+Model|warnings|Stores warning messages generated during input parsing
+Options|ID|Identifier for the options configuration
+Options|AXIALINTERP|Method for interpolating axial power distribution
+Options|TIMEINTERP|Method for interpolating time-dependent boundary conditions
+Options|TSTEP|Time step size for transient simulations [s]
+Options|MAXITER|Maximum number of inner iterations per time step
+Options|SSTSTEP|Time step size for steady-state iterations [s]
+Options|SSMAXITER|Maximum number of steady-state iterations
+Options|MRMTIMEINT|Time integration for vapor mass/energy conservation equations
+Options|ERRORW|Mass flow rate error target in inner iterations [kg/s]
+Options|ERRORP|Pressure error target in inner iterations [Pa]
+Options|ERRORH|Enthalpy error target in inner iterations [J/kg]
+Options|SSCONVW|Mass flow rate steady-state convergence criterion [kg/s]
+Options|SSCONVP|Pressure steady-state convergence criterion [Pa]
+Options|SSCONVH|Enthalpy steady-state convergence criterion [J/kg]
+Options|RELAXWM|Relaxation factor for the mixture mass conservation equation [-]
+Options|RELAXPM|Relaxation factor for the mixture momentum conservation equation [-]
+Options|RELAXHM|Relaxation factor for the mixture energy conservation equation [-]
+Options|RELAXWV|Relaxation factor for the vapor  mass conservation equation [-]
+Options|RELAXHV|Relaxation factor for the vapor  energy conservation equation [-]
+Options|ERRORU|Velocity error target in inner iterations [m/s]
+Options|SSCONVU|Velocity steady-state convergence criterion [m/s]
+Options|RELAXWL|Relaxation factor for the liquid mass conservation equation [-]
+Options|RELAXUL|Relaxation factor for the liquid momentum conservation equation [-]
+Options|RELAXUV|Relaxation factor for the vapor  momentum conservation equation [-]
+Options|RELAXHL|Relaxation factor for the liquid energy conservation equation [-]
+Options|OAFEQUILMAXITER|Maximum number of iterations to find equilibrium at onset of annular flow
+Options|OAFEQUILTOL|Target film mass flow rate tolerance to find equilibrium at onset of annular flow [kg/s/m]
+Options|UDEQUILMAXITER|Maximum number of iterations to find droplet equilibrium velocity
+Options|UDEQUILTOL|Target drop force tolerance to find droplet equilibrium velocity [N/m^3]
+Options|UFEQUILMAXITER|Maximum number of iterations to find film equilibrium velocity
+Options|UFEQUILTOL|Target film force tolerance to find film equilibrium velocity [N/m^3]
+Options|ENTNUMMAXITER|Maximum number of iterations to find film entrainment number
+Options|ENTNUMTOL|Target velocity slip tolerance to find film entrainment number [-]
+Options|ERRORWF|Film mass flow rate error target in inner iterations [kg/s/m]
+Options|ERRORUF|Film velocity error target in inner iterations [m/s]
+Options|ERRORUD|Drop velocity error target in inner iterations [m/s]
+Options|SSCONVWF|Film mass flow rate steady-state convergence criterion [kg/s/m]
+Options|SSCONVUF|Film velocity steady-state convergence criterion [m/s]
+Options|SSCONVUD|Drop velocity steady-state convergence criterion [m/s]
+Options|RELAXWF|Relaxation factor for the film mass conservation equation [-]
+Options|RELAXUF|Relaxation factor for the film momentum conservation equation [-]
+Options|RELAXUD|Relaxation factor for the drop momentum conservation equation [-]
+Options|ERRORFW|Wave frequency error target in inner iterations [Hz]
+Options|SSCONVFW|Wave frequency steady-state convergence criterion [Hz]
+Options|RELAXWB|Relaxation factor for the base mass conservation equation [-]
+Options|RELAXUB|Relaxation factor for the base momentum conservation equation [-]
+Options|RELAXWW|Relaxation factor for the wave mass conservation equation [-]
+Options|RELAXUW|Relaxation factor for the wave momentum conservation equation [-]
+Options|RELAXFW|Relaxation factor for the wave number conservation equation [-]
+Options|extra|Stores unused input entries for reference or debugging
+Options|warnings|Stores warning messages generated during input parsing
+Geometry|ID|Channel identifier
+Geometry|LENGTH|Axial length [m]
+Geometry|AREA|Coolant area [m^2]
+Geometry|PERIM|Perimeter(s) of the channel walls [m]
+Geometry|ANGLE|Inclination angle from vertical [deg]
+Geometry|extra|Stores unused input entries for reference or debugging
+Geometry|warnings|Stores warning messages generated during input parsing
+BoundaryConditions|TIME|Simulation time [s]
+BoundaryConditions|PRESSURE|System pressure [Pa]
+BoundaryConditions|HIN|Inlet enthalpy [J/kg]
+BoundaryConditions|MFLOW|Mass flow rate [kg/s]
+BoundaryConditions|POWER|Total power [W]
+BoundaryConditions|WMESH|Node size distribution [m]
+BoundaryConditions|WPOWER|Relative power distribution(s) [-]
+BoundaryConditions|geometryObj|Geometry object used for consistency checks
+BoundaryConditions|extra|Stores unused input entries for reference or debugging
+BoundaryConditions|warnings|Stores warning messages generated during input parsing
+Obstruction|ID|Channel ID
+Obstruction|SHAPE|Base geom. shape
+Obstruction|WALL|Wall index as defined by Geometry
+Obstruction|RLOCATION|Relative location on wall (axial, span)
+Obstruction|DIAMETER|CIRCLE GEOM
+Obstruction|SIDELENGTH|TRIANGLE GEOM
+Obstruction|POINTANGLE|Point direction against flow direction (0) [deg]
+Obstruction|WALLSHAPE|WALL PROPERTIES (for heat transfer model)
+Obstruction|WALLTHICK|Thickness of wall [m]
+Obstruction|LENGTH|Calculated properties
+Obstruction|WIDTH|Spanwise width [m]
+Obstruction|AREA|Coolant area [m^2]
+Obstruction|PERIM|Perimeters [m]
+Obstruction|NWALL|Number of walls [-] TODO: consider removing this property
+Obstruction|extra|Stores unused input entries for reference or debugging
+Obstruction|warnings|Stores warning messages generated during input parsing

@@ -378,6 +378,15 @@ class MatlabFunction:
     def __repr__(self):
         return self.text
 
+    def __getstate__(self):
+        return {"text": self.text}
+
+    def __setstate__(self, state):
+        self.__init__(state["text"])
+
+    def __deepcopy__(self, memo):
+        return MatlabFunction(self.text)
+
     def __eq__(self, other):
         return isinstance(other, MatlabFunction) and other.text == self.text
 

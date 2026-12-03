@@ -175,6 +175,9 @@ LOOSE = {"TWALL": 1e-5}
 
 def key_tol(key, tol):
     last = key.split(".")[-1]
+    if ".ht." in key or key.startswith("ht."):
+        # 2-D wall conduction: sparse direct solve and sums of heat terms
+        return max(tol, 1e-6)
     return max(tol, LOOSE.get(last, tol))
 
 

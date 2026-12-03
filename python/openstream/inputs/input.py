@@ -449,7 +449,7 @@ class Input:
                     sval = v.text
                 elif isinstance(v, (int, float, np.ndarray, list, tuple)) and not isinstance(v, str):
                     a = np.asarray(v, dtype=float).ravel(order="F")
-                    sval = "  ".join(f"{x:.11f}" for x in a)
+                    sval = " ".join(f"{x:.11f}" for x in a)
                 elif isinstance(v, str) and v.strip().startswith("@"):
                     sval = v
                 else:
