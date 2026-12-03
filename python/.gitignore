@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.egg-info/
+validation/refs/*.mat
+validation/refs/*.log
+validation/out/
