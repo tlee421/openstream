@@ -73,6 +73,18 @@ def fieldName2plotStyle(fieldName: str):
     return {"Color": "black", "LineStyle": "--", "Marker": "."}
 
 
+def newfig(name, **kw):
+    """MATLAB ``figure('Name', name)``: always a new figure (matplotlib reuses figures by label)."""
+    import matplotlib.pyplot as plt
+    fig = plt.figure(**kw)
+    fig.set_label(name)
+    try:
+        fig.canvas.manager.set_window_title(name)
+    except Exception:  # noqa: BLE001
+        pass
+    return fig
+
+
 class SolverPlotter:
     """One plotter per wall (MATLAB returns an array of plotters)."""
 
@@ -91,7 +103,7 @@ class SolverPlotter:
         if self.isAnimation and "%" in title:
             title = title % self.animationSeries[0]
         self.Title = f"{title} - Wall {self.WallIdx}"
-        self.fig = plt.figure(self.Title, figsize=(12, 8))
+        self.fig = newfig(self.Title, figsize=(12, 8))
         self.fig.suptitle(self.Title, fontsize=13)
         self.axes = []        # list of matplotlib axes
         self.titles = []      # tile titles

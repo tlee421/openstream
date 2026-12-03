@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from .. import input_enums as E
-from .plotter import SolverPlotter
+from .plotter import SolverPlotter, newfig
 
 
 class Ctx:
@@ -587,7 +587,7 @@ def plotzt(solver, display=None, solveMode="REAL", wall=None, zIdx=None, tIdx=No
     figs = []
     for w in wall:
         sel = [(keys, ttl, yl, curves) for keys, ttl, yl, curves in tiles if _wanted(keys, display)]
-        fig = plt.figure(f"Time/axial distributions of {label} parameters - Wall {w}", figsize=(12, 8))
+        fig = newfig(f"Time/axial distributions of {label} parameters - Wall {w}", figsize=(12, 8))
         n = 0
         for keys, ttl, yl, curves in sel:
             for fn, field, dname, ann, cond in curves:

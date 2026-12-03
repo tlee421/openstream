@@ -224,7 +224,9 @@ class ObstructionSolver(AbstractSolver):
         for keys, ttl, ylabel, curves in tiles:
             if not _wanted(keys, display):
                 continue
-            fig, ax = plt.subplots(num=f"Obstruction solver - {ttl}", figsize=(9, 5))
+            from ...plotting.plotter import newfig
+            fig = newfig(f"Obstruction solver - {ttl}", figsize=(9, 5))
+            ax = fig.add_subplot(111)
             seen = set()
             for si, ss in enumerate(self.solutionSets):
                 sol = ss.solver
@@ -281,7 +283,8 @@ class ObstructionSolver(AbstractSolver):
         xu, ui = np.unique(x, return_index=True)
         TN = T[:, -1, :]
         vmin, vmax = float(np.min(T)), float(np.max(T))
-        fig = plt.figure("Wall Temperature Distribution", figsize=(10, 8))
+        from ...plotting.plotter import newfig
+        fig = newfig("Wall Temperature Distribution", figsize=(10, 8))
         axt = fig.add_axes([0.10, 0.58, 0.75, 0.36])
         axb = fig.add_axes([0.10, 0.22, 0.75, 0.28])
         cs = axt.contourf(zn, xu, TN[ui, :], 50, cmap="inferno", vmin=vmin, vmax=vmax)

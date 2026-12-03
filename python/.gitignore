@@ -4,3 +4,4 @@ __pycache__/
 validation/refs/*.mat
 validation/refs/*.log
 validation/out/
+examples/outputs/

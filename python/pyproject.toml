@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openstream"
+version = "0.1.0"
+description = "OpenSTREAM: Open Solvers for Two-phase flow Research, Engineering Analysis and Modeling (Python port)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "matplotlib", "CoolProp==8.0.0"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["openstream*"]
