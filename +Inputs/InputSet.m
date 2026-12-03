@@ -38,26 +38,25 @@ classdef InputSet
             %          - sessionParentDir, overwriteSessionFiles
 
             arguments
-                opts.modelFilePath      {isfile}            = ''           % Model input file (inp/json)
+                opts.modelFilePath      {mustBeFileOrEmpty} = ''           % Model input file (inp/json)
                 opts.modelID            {mustBeTextScalar}  = ''           % Model identifier
 
-                opts.optionsFilePath    {isfile}            = ''           % Options input file (inp/json)
+                opts.optionsFilePath    {mustBeFileOrEmpty} = ''           % Options input file (inp/json)
                 opts.optionsID          {mustBeTextScalar}  = ''           % Options identifier
 
-                opts.geometryFilePath   {isfile}            = ''           % Geometry input file (inp/json)
+                opts.geometryFilePath   {mustBeFileOrEmpty} = ''           % Geometry input file (inp/json)
                 opts.geometryID         {mustBeTextScalar}  = ''           % Geometry identifier
 
-                opts.bcFilePath         {isfile}            = ''           % Boundary condition input file (inp/json)
+                opts.bcFilePath         {mustBeFileOrEmpty} = ''           % Boundary condition input file (inp/json)
 
-                opts.obsFilePath        {isfile}            = ''           % Obstruction input file (inp/json)
+                opts.obsFilePath        {mustBeFileOrEmpty} = ''           % Obstruction input file (inp/json)
                 opts.obsIDs             {mustBeTextScalar}  = ''           % Obstruction ID
 
                 opts.LOGMODE (1,1)      Session.LogMode     = Session.LogMode.LOGTOCONSOLEONLY
-                opts.sessionName        {isStringScalar}    = ""           % Session name
-                opts.sessionDirName     {isStringScalar}    = ""           % Session directory name
-                opts.sessionParentDir   {isfolder}          = userpath     % Session parent directory
-                opts.overwriteSessionFiles ...
-                                        {islogical}         = false        % Flag to overwrite existing session files
+                opts.sessionName        {mustBeTextScalar}  = ""           % Session name
+                opts.sessionDirName     {mustBeTextScalar}  = ""           % Session directory name
+                opts.sessionParentDir   {mustBeFolder}      = userpath     % Session parent directory
+                opts.overwriteSessionFiles (1,1) logical    = false        % Flag to overwrite existing session files
             end
 
             % Import packages
@@ -107,16 +106,10 @@ classdef InputSet
                     obj.obs = Obstruction(opts.obsFilePath, opts.obsIDs);
                 end
             catch ME
-                getReport(ME);
-                obj.session.log.diaryOn();
+                obj.session.log.diaryOff();
                 rethrow(ME)
             end
             diaryCleanup = onCleanup(@() obj.session.log.diaryOff());
-
-            obj.model = Model(opts.modelFilePath,opts.modelID);
-            obj.options = Options(opts.optionsFilePath,opts.optionsID);
-            obj.geometry = Geometry(opts.geometryFilePath, opts.geometryID);
-            obj.bc = BoundaryConditions(opts.bcFilePath, obj.geometry);
 
             % process warnings
             inputsWithWarnings = {obj.model, obj.options, obj.geometry, obj.bc, obj.obs};
@@ -198,15 +191,19 @@ classdef InputSet
             % Total number of walls;
             totalNumWalls = obj.geometry.NWALL;
             
-            % Total number of nodes (NNODES)
-            totalNumNodes = obj.model.NNODES;
+            % Total number of nodes. NNODES is the number of axial
+            % intervals: the MixtureSolver grid has NNODES+1 nodes, with
+            % node k at z = (k-1)*LENGTH/NNODES.
+            totalNumIntervals = obj.model.NNODES;
+            totalNumNodes = totalNumIntervals + 1;
 
             % Total number of segments
             totalNumSegments = length(axialPositions)-1;
 
             % Determine node indicies that correspond to axialPositions
             % Remember, 1-based indexing
-            axialNodeIndicies = round((totalNumNodes-1)/totalLength.*axialPositions)+1;
+            axialNodeIndicies = round(totalNumIntervals/totalLength.*axialPositions)+1;
+            axialNodeIndicies = min(max(axialNodeIndicies,1),totalNumNodes);
 
             % If two consecutive indicies are the same, increment the
             % latter one
@@ -298,27 +295,24 @@ classdef InputSet
                 nodeLength = segmentNodeLengths(i);
 
 
-                % Field POWER should be updated to reflect total 
-                % power in segment. 
-                % TODO: HFLUX indexing needs to be checked
-                % TODO: 1% POWER discrepency before vs after segmentation
-                segmentBC.POWER = reshape(sum(segmentBC.HFLUX(:,:,:).*nodeLength.*mix.inputSet.geometry.PERIM, [1,2]),size(segmentBC.POWER));
-
-                % Build the corresponding WPOWER (relative power
-                % distribution) at each time step
-                % Set WPOWER to same size as HFLUX
-                segmentBC.WPOWER = segmentBC.HFLUX.*0;
-                for tIdx = 1:length(segmentBC.TIME)
-                    if segmentBC.POWER(tIdx) == 0
-                        segmentBC.WPOWER(:,:,tIdx) = segmentBC.HFLUX(:,:,tIdx).*nodeLength.*mix.inputSet.geometry.PERIM.*0;
-                    else
-                        segmentBC.WPOWER(:,:,tIdx) = segmentBC.HFLUX(:,:,tIdx).*nodeLength.*mix.inputSet.geometry.PERIM./segmentBC.POWER(tIdx);
-                    end
-                end
-                
+                % Segment boundary conditions in the convention of the
+                % MixtureSolver (see interpBoundaryConditions):
+                %   - the segment is split into NNODES = n-1 power cells,
+                %     cell k ends at segment node k+1 (WMESH: cell lengths)
+                %   - WPOWER is the heat flux shape (NCELL x NWALL), here
+                %     the heat flux at the cell end nodes
+                %   - POWER is the total power: sum over cells and walls
+                %     of heat flux x cell length x wall perimeter
+                % so that a MixtureSolver built from the segment InputSet
+                % gives back the segment heat flux at every node.
+                perim = mix.inputSet.geometry.PERIM;
+                cellHFLUX = segmentBC.HFLUX(2:end,:,:);                    % [W/m^2] NCELL x NWALL x NTIME
+                segmentBC.POWER = reshape(sum(cellHFLUX.*nodeLength.*perim, [1,2]), size(segmentBC.POWER));
+                segmentBC.WPOWER = cellHFLUX;
 
                 % Convert boundary conditions to Inputs.BoundaryConditions
                 % format
+                bcStep = Inputs.BoundaryConditions.empty();
                 for tIdx = 1:length(segmentBC.TIME)
                     bcStep(tIdx) = Inputs.BoundaryConditions();
                     bcStep(tIdx).setProperty("TIME", segmentBC.TIME(tIdx,1));
@@ -326,8 +320,8 @@ classdef InputSet
                     bcStep(tIdx).setProperty("HIN", segmentBC.HIN(tIdx,1));
                     bcStep(tIdx).setProperty("MFLOW", segmentBC.MFLOW(tIdx,1));
                     bcStep(tIdx).setProperty("POWER", segmentBC.POWER(tIdx,1));
-                    bcStep(tIdx).setProperty("WMESH",  nodeLength.*ones(1,segmentNumNodes(i)));
-                    
+                    bcStep(tIdx).setProperty("WMESH",  nodeLength.*ones(1,segmentNumNodes(i)-1));
+
                     % if all elements of WPOWER is 0, set to 1.
                     if all(segmentBC.WPOWER(:,:,tIdx) == 0, 'all')
                         segmentBC.WPOWER(:,:,tIdx) = 1;
@@ -351,8 +345,9 @@ classdef InputSet
                 % Copy inputSet
                 inputSet = obj.copy();
 
-                % Modify number of nodes
-                inputSet.model.setProperty('NNODES', segmentNumNodes(i));
+                % Modify number of axial intervals (NNODES is the number
+                % of intervals, see above)
+                inputSet.model.setProperty('NNODES', segmentNumNodes(i)-1);
 
                 % Modify geometry length
                 % NOTE: Geometry.LENGTH was set to be mustBeNonnegative to
@@ -399,7 +394,13 @@ classdef InputSet
 
                 case InputEnums.WAKEWIDTH.LARGEOBS
                 % MFVAL large-obs closure model
-                    film = obsSolver.solutionSets(1).solver.film;          % film object for pre obstruction track
+                    preSolver = obsSolver.solutionSets(1).solver;
+                    if ~isprop(preSolver, 'film')
+                        error('INPUTSET:SplitBySpanPosition:noFilm', ...
+                            'WAKEWIDTH = LARGEOBS needs the pre-obstruction film (THREEFIELD solver); use WAKEWIDTH = OBSWIDTH with the %s solver.', ...
+                            class(preSolver));
+                    end
+                    film = preSolver.film;                                 % film object for pre obstruction track
                     Re_array = film.RE;                                    % [-] array of reynolds numbers
                     Re = Re_array(end,wallIdx);                            % [-] film reynolds number just pre obs
 
@@ -417,57 +418,30 @@ classdef InputSet
             end
 
             % Non-wake perim 
-            nonWakeTrackPerim = spanPositions(4)-wakeTrackPerim;
-    
-            % non-track:total perim ratio
-            perimRatio = nonWakeTrackPerim./totalPerim;
-    
-            % TODO: check if total track width == totalWidth
-    
+            nonWakeTrackPerim = totalPerim - wakeTrackPerim;
+            if ~(wakeTrackPerim > 0 && nonWakeTrackPerim > 0)
+                error('INPUTSET:SplitBySpanPosition:wakeWidth', ...
+                    ['Wake track width (%g m) must be positive and smaller than the ' ...
+                     'perimeter of wall %u (%g m).'], wakeTrackPerim, wallIdx, totalPerim);
+            end
+
             % (2) Modify original inputset
-            
-            % Update geom perims
+
+            % Update geom perims: wall wallIdx becomes the non-wake track,
+            % the wake track is inserted after it as wall wallIdx+1
             trackPerims = [nonWakeTrackPerim, wakeTrackPerim];
             originalPerims = obj.geometry.PERIM;
-            originalNodeAreas = obj.geometry.PERIM .* obj.geometry.LENGTH ./ (obj.model.NNODES-1);
             obj.geometry.setProperty("PERIM", [originalPerims(1:wallIdx-1) trackPerims originalPerims(wallIdx+1:end)]);
-    
+
             % Update boundary conditions (WPOWER)
-
-            
-            % All BC time steps
-            BCs = obj.bc;
-
-            % New node areas
-            nodeAreas = obj.geometry.PERIM .* obj.geometry.LENGTH ./ (obj.model.NNODES-1);
-    
-            % For each BC step in time
-            for tIdx = 1:length(BCs)
-                
-                % Retreive WPOWER, and make into NWMESHxNWALL
-                currWPOWERs = reshape(BCs(tIdx).WPOWER, length(BCs(tIdx).WPOWER), []);
-
-                % Heat flux at walls
-                currHFLUXs = BCs(tIdx).POWER .* currWPOWERs ./ sum(currWPOWERs) ./ originalNodeAreas;
-
-                % Replace NaNs with 0s
-                currHFLUXs = fillmissing(currHFLUXs, "constant", 0);
-
-                % Add wall to newHFLUX
-                newHFLUXs = [currHFLUXs(:,1:wallIdx), currHFLUXs(:,wallIdx), currHFLUXs(:,wallIdx+1:end)];
-                
-                % Create WPOWER for the two walls
-                targetWallWPOWERs = newHFLUXs .* nodeAreas;
-                %newHFLUXs = targetWallWPOWERs./nodeAreas;
-                %targetWallWPOWERs = targetWallWPOWERs ./ sum(targetWallWPOWERs,'all');
-                %targetWallWPOWERs = newHFLUXs ./ sum(newHFLUXs,'all');
-
-                % Insert new WPOWERs
-                %newWPOWERs = [currWPOWERs(:,1:wallIdx-1) targetWallWPOWERs currWPOWERs(:,wallIdx+1:end)];
-                
-                % setWPOWER in BC
-                obj.bc(tIdx).setProperty('WPOWER', targetWallWPOWERs);
-    
+            % WPOWER is a heat flux shape (NWMESH x NWALL). Both tracks
+            % get the heat flux of the original wall, so its WPOWER
+            % column is duplicated. The track perimeters sum to the
+            % original perimeter, so POWER is unchanged.
+            for tIdx = 1:length(obj.bc)
+                currWPOWERs = reshape(obj.bc(tIdx).WPOWER, numel(obj.bc(tIdx).WMESH), []);
+                newWPOWERs = [currWPOWERs(:,1:wallIdx), currWPOWERs(:,wallIdx), currWPOWERs(:,wallIdx+1:end)];
+                obj.bc(tIdx).setProperty('WPOWER', newWPOWERs);
             end
 
         end
@@ -488,4 +462,15 @@ classdef InputSet
 
     end
 
+end
+
+function mustBeFileOrEmpty(path)
+%MUSTBEFILEOREMPTY Validate an optional input file path ('' = not given)
+    if isempty(path) || (isStringScalar(path) && path == "")
+        return
+    end
+    mustBeTextScalar(path);
+    if ~isfile(path)
+        error('INPUTSET:fileNotFound', 'Input file "%s" does not exist.', path);
+    end
 end

@@ -46,13 +46,13 @@ classdef (Abstract) AbstractSolver < matlab.mixin.Copyable & handle
         function log(solver, varargin)
             %LOG Log messages to the session log
 
-            solver.inputSet.session.log.log(varargin{:});
+            solver.inputSet(1).session.log.log(varargin{:});                % inputSet(1): the obstruction solver holds one InputSet per segment
         end
 
         function warning(solver, varargin)
             %LOG Log warning messages to the session log
 
-            solver.inputSet.session.log.warning(varargin{:});
+            solver.inputSet(1).session.log.warning(varargin{:});
         end
 
         function name = solverName(solver)
@@ -77,7 +77,7 @@ classdef (Abstract) AbstractSolver < matlab.mixin.Copyable & handle
                 opts.showpath (1,1) logical                                = true
             end
 
-            session = solver.inputSet.session;
+            session = solver.inputSet(1).session;
 
             if ~isfolder(session.directory)
                 error('OpenSTREAM:AbstractSolver:DirectoryDoesNotExist','Directory %s does not exist. Check Session.log.LOGMODE. Try session.makeSessionDirectory()',session.directory);

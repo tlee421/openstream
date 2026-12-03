@@ -557,7 +557,7 @@ classdef Drop < Solvers.AbstractField
                 if err < options.UDEQUILTOL, break; end
             end
             if err > options.UDEQUILTOL
-                drop.log('\nEquilibrium drop velocity not converged at node %d after %d iterations. \nVolumetric force residual = %g N/m^3.\n',zIdx,k,err);
+                drop.inputSet.session.log.log('\nEquilibrium drop velocity not converged at node %d after %d iterations. \nVolumetric force residual = %g N/m^3.\n',zIdx,k,err);
             end
 
             Uequil = drop.mix.AFDISTR(drop.mix.liquid.U(zIdx),drop.U(zIdx),zIdx);

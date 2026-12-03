@@ -127,7 +127,7 @@ MNODEHT !                                                                   > 12
 NNODEHT !                                                                   > 125
 FILMCROSSFLOW ! Film cros flow model                                        > NONE
 KWALL!                                                                      > 1.2
-DRYWAKEWIDTH!                                                               > TWOTRACK
+DRYWAKEWIDTH!                                                               > EMPIRICAL
 WLDRY!                                                                      > 1E-3
 END
 

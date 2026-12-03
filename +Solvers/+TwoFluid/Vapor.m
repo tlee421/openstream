@@ -77,7 +77,7 @@ classdef Vapor < Solvers.AbstractField
             % - vapor — :class:`Solvers.TwoFluid.Vapor` object
             % - zIdx   — Axial indices to evaluate (optional)
 
-            if nargin < 3, zIdx = (1:vapor(1).NZ).'; end
+            if nargin < 2, zIdx = (1:vapor(1).NZ).'; end
 
             x = vapor.W(zIdx)./vapor.mix.W(zIdx);                          % [-]
         end

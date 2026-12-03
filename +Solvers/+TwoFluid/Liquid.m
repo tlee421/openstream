@@ -252,8 +252,8 @@ classdef Liquid < Solvers.AbstractField
 
             if nargin < 3, zIdx = (1:liquid(1).NZ).'; end
 
-            RHOV = liquid.fluid.RHOV(liquid.H(zIdx));                      % [kg/m^3]
-            MUV  = liquid.fluid.MUV(liquid.H(zIdx));                       % [Pa.s]
+            RHOV = liquid.fluid.RHOV(vapor.H(zIdx));                      % [kg/m^3]
+            MUV  = liquid.fluid.MUV(vapor.H(zIdx));                       % [Pa.s]
             VR = liquid.VR(vapor,zIdx);                                    % [m/s]
 
             rev = RHOV.*abs(VR).*liquid.L(zIdx)./MUV;                      % [-]
@@ -392,7 +392,7 @@ classdef Liquid < Solvers.AbstractField
 
             import Solvers.TwoFluid.REGIMES;
 
-            id = zeros(liquid.NZ,geom.NWALL);                              % Liquid (initialization)
+            id = zeros(numel(zIdx),geom.NWALL);                            % Liquid (initialization)
             id(XEQ > liquid.XTR_SUB) = 1;                                  % bubbly_subcooled
             id(XEQ > liquid.XTR_SAT) = 2;                                  % bubbly_saturated
             id(XEQ > liquid.XTR_ITM) = 3;                                  % intermediate

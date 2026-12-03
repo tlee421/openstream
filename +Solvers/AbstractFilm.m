@@ -55,15 +55,15 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             %THICKHH Film thickness according to Henstock and Hanratty 1976
             if nargin < 2, zIdx = (1:absfilm(1).NZ).'; end
             RE = max(absfilm.RE(zIdx), 1E-6);                              % Film Reynolds Number
-            tau_i = abs(absfilm.FWALL(zIdx));                              % [Pa] Film wall shear stress
-            tau_w = abs(absfilm.FVAPOR(zIdx));                             % [Pa] Film interfacial shear stress
+            tau_w = abs(absfilm.FWALL(zIdx));                              % [Pa] Film wall shear stress
+            tau_i = abs(absfilm.FVAPOR(zIdx));                             % [Pa] Film interfacial shear stress
             rhof  = absfilm.fluid.RHOF;                                    % [kg/m^3] Saturated liquid density
             mu_f = absfilm.fluid.MUF;                                      % [Pa*s] Saturated liquid viscosity
             nu_f = mu_f / rhof;                                            % [m^2/s] Saturated liquid kinematic viscosity
 
-            tau_c = (1/3) * tau_i + (2/3) * tau_w;                         % Representative fluid shear stress
+            tau_c = (1/3) * tau_w + (2/3) * tau_i;                         % Representative fluid shear stress
             u_l_star = sqrt(tau_c/rhof);                                   % Film friction velocity
-            delta_plus =((0.707 * RE.^0.5).^2.5 + (0.037*RE.^0.9).^2.5).^0.4;% Film thickness in inner coordinates according to H&H
+            delta_plus =((0.707 * RE.^0.5).^2.5 + (0.0379*RE.^0.9).^2.5).^0.4;% Film thickness in inner coordinates according to H&H
             thickHH = delta_plus*nu_f./u_l_star;                            % Film thickness 
         end
 
@@ -93,7 +93,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             switch model.ENTRAINMENT
                 case InputEnums.ENTRAINMENT.NONE
                     % Suppress film entrainment
-                    ment = zeros(length(zIdx),1);
+                    ment = zeros(size(Wf));                                % [kg/m^2/s] (nz x nwall)
 
                 case InputEnums.ENTRAINMENT.GOVAN
                     % Govan & Hewitt film entrainment model
@@ -271,11 +271,10 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
                     Cw = absfilm.CW_LAM_CALC(zIdx, C);                     % Call private method
 
                 case InputEnums.THINFILMFRIC.TRANSITION
-                    if RE < Re_transition
-                        Cw = f_w_lam./RE;                                  % Laminar wall friction factor
-                    else
-                        Cw = (3.6 * log10(6.9./RE)).^(-2);                  % Colebrook equation for turbulent wall friction factor
-                    end 
+                    % Per node and wall: laminar below Re_transition
+                    Cw = (3.6 * log10(6.9./RE)).^(-2);                      % Colebrook equation for turbulent wall friction factor
+                    laminar = RE < Re_transition;
+                    Cw(laminar) = f_w_lam./RE(laminar);                    % Laminar wall friction factor
                 case InputEnums.THINFILMFRIC.TRACE
                     f_lam = f_w_lam./RE;                                   %Laminar wall friction factor for pipe flow
                     f_turb = (3.6 * log10(6.9./RE)).^(-2);                 %Turbulent friction factor for a smooth pipe according to Haalands approximation of the Colebrook equation:
@@ -295,7 +294,8 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
 
             if nargin < 2, zIdx = (1:absfilm(1).NZ).'; end
 
-            Fwall  = -0.5.*absfilm.CW(zIdx).*absfilm.fluid.RHOF.*absfilm.U(zIdx,:).^2;
+            U = absfilm.U(zIdx,:);
+            Fwall  = -0.5.*absfilm.CW(zIdx).*absfilm.fluid.RHOF.*U.*abs(U);  % opposes the film velocity
         end
 
         function Uwall = UWALL(absfilm,zIdx)
@@ -305,7 +305,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
 
             rho_ls = absfilm.fluid.RHOF;                                   % [kg/m^3] Saturated liquid density
 
-            Uwall  = (-absfilm.FWALL(zIdx)./rho_ls).^0.5;
+            Uwall  = (abs(absfilm.FWALL(zIdx))./rho_ls).^0.5;
         end
 
         function thick = YPLUS2THICK(absfilm, yplus, zIdx)
@@ -345,31 +345,40 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
 
             model = absfilm.inputSet.model;
             nwall = absfilm.inputSet.geometry.NWALL;                       % Number of walls
-            %C = model.VAPORFRICCST;                                        % [-] Friction constant
-            Re_vap = absfilm.mix.vapor.RE(zIdx);                            %Vapor Reynolds Number
-            C = (3.6 * log10(6.9./Re_vap)).^(-2);
-            
+            nz = numel(zIdx);
+
+            % Base friction factor of the Wallis models: the constant
+            % VAPORFRICCST, or the smooth-pipe vapor friction factor for
+            % the *SMOOTH variants
+            switch model.VAPORFRIC
+                case {InputEnums.VAPORFRIC.CONSTANT, InputEnums.VAPORFRIC.WALLIS, InputEnums.VAPORFRIC.WALLISTHICK}
+                    C = model.VAPORFRICCST;                                % [-] Friction constant
+                case {InputEnums.VAPORFRIC.SMOOTH, InputEnums.VAPORFRIC.WALLISSMOOTH, InputEnums.VAPORFRIC.WALLISTHICKSMOOTH}
+                    Re_vap = absfilm.mix.vapor.RE(zIdx);                   %Vapor Reynolds Number
+                    C = (3.6 * log10(6.9./Re_vap)).^(-2);                  %Turbulent friction factor for a smooth pipe according to Haalands approximation of the Colebrook equation:
+                                                                           %S.E. Haaland, "Simple and Explicit Formulas for the Friction Factor in Turbulent Pipe Flow," J. Fluids Eng., 105, 89-90, 1983.
+                otherwise
+                    error('AbstractFilm:CV', 'VAPORFRIC %s is not resolved; use applySolverDependentProps.', string(model.VAPORFRIC));
+            end
 
             switch model.VAPORFRIC
                 case InputEnums.VAPORFRIC.CONSTANT
                     %
-                    Cv = repmat(C,length(zIdx),nwall);                     % [-]
+                    Cv = repmat(C,nz,nwall);                               % [-]
 
-                case InputEnums.VAPORFRIC.WALLIS
+                case {InputEnums.VAPORFRIC.WALLIS, InputEnums.VAPORFRIC.WALLISSMOOTH}
                     %
                     vf = absfilm.mix.vapor.VF(zIdx);                       % [-]
                     Cv = C.*(1+75.*(1-vf));                                % [-]
                     Cv = repmat(Cv,1,nwall);                               % [-]
 
-                case InputEnums.VAPORFRIC.WALLISTHICK
+                case {InputEnums.VAPORFRIC.WALLISTHICK, InputEnums.VAPORFRIC.WALLISTHICKSMOOTH}
                     %
                     thick = abs(absfilm.THICK(zIdx));                      % [m] Film thickness
                     Cv = absfilm.CV_WALLISTHICK_CALC(thick,C);             % Call private method
 
                 case InputEnums.VAPORFRIC.SMOOTH
-                    Re_vap = absfilm.mix.vapor.RE(zIdx);                   %Vapor Reynolds Number
-                    Cv = (3.6 * log10(6.9./Re_vap)).^(-2);                 %Turbulent friction factor for a smooth pipe according to Haalands approximation of the Colebrook equation:
-                                                                           %S.E. Haaland, "Simple and Explicit Formulas for the Friction Factor in Turbulent Pipe Flow," J. Fluids Eng., 105, 89-90, 1983.
+                    Cv = repmat(C,1,nwall);                                % [-]
             end
 
             Cv  = absfilm.mix.AFDISTR(0,Cv,zIdx);                          % [-]
@@ -382,7 +391,8 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
 
             UVAP = absfilm.mix.vapor.U(zIdx);                              % [m/s] Vapor velocity
 
-            Fvapor = 0.5.*absfilm.CV(zIdx).*absfilm.fluid.RHOG.*(UVAP-absfilm.U(zIdx,:)).^2; % [N/m^2]
+            dU = UVAP-absfilm.U(zIdx,:);                                   % [m/s] Vapor velocity relative to the film
+            Fvapor = 0.5.*absfilm.CV(zIdx).*absfilm.fluid.RHOG.*dU.*abs(dU); % [N/m^2] in the direction of the relative vapor velocity
         end
 
         function Fbuoy = FBUOY(absfilm,zIdx)
@@ -469,7 +479,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
         function Fff = Fff(absfilm,zIdx)
             %FTOT Total forces per unit area for falling film situation [N/m^2]
 
-            if nargin < 3, zIdx = (1:absfilm(1).NZ).'; end
+            if nargin < 2, zIdx = (1:absfilm(1).NZ).'; end
 
             Fff  = absfilm.FWALL(zIdx) - absfilm.FGRAV(zIdx);  % [N/m^2]
         end
@@ -607,7 +617,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             PR_film = absfilm.fluid.PRANDTLF;                              % [-] Prandtl number for liquid film
             k_film = absfilm.fluid.KF;                                     % [W/m-k] thermal conductivity of saturated liquid
             k_vapor = absfilm.fluid.KG;                                    % [W/m-k] thermal conductivity of saturated vapor
-            nu_vap = absfilm.mix.vapor.NU;                                 % [-] Nusselt number of the vapor phase
+            nu_vap = absfilm.mix.vapor.NU([], zIdx);                       % [-] Nusselt number of the vapor phase at zIdx
             D_h = absfilm.inputSet.geometry.HDIAM;                         % [m] hydraulic diameter of flow channel
 
             yplus = model.BASEYPLUS;                                       % [-] y-plus value base film is assumed to end at
@@ -616,8 +626,9 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             thick = absfilm.THICK(zIdx);                                   % [m] film thickness
             minstableThick = absfilm.STABLETHICK(zIdx);                    % [m] minimum stable film thickness
 
-            % Expand nu_vap from [zIdx x 1] to [zIdx x nwall] so element-wise ops work
-            nu_vap_wall = repmat(nu_vap, 1, nwall);                        % [zIdx x nwall]
+            % One vapor Nusselt number column per film wall
+            if size(nu_vap,2) ~= nwall, nu_vap = repmat(nu_vap(:,1), 1, nwall); end
+            nu_vap_wall = nu_vap;                                          % [zIdx x nwall]
             
             % Pre-allocate htc
             htc = zeros(length(zIdx), nwall);                              % [zIdx x nwall]
@@ -650,7 +661,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
 
             k_film = absfilm.fluid.KF;                                     % [W/m-k] thermal conductivity of saturated liquid
             k_vapor = absfilm.fluid.KG;                                    % [W/m-k] thermal conductivity of saturated vapor
-            nu_vap = absfilm.mix.vapor.NU;                                 % [-] Nusselt number of the vapor phase
+            nu_vap = absfilm.mix.vapor.NU([], zIdx);                       % [-] Nusselt number of the vapor phase at zIdx
             D_h = absfilm.inputSet.geometry.HDIAM;                         % [m] hydraulic diameter of flow channel
 
             yplus = model.BASEYPLUS;                                       % [-] y-plus value base film is assumed to end at
@@ -658,8 +669,9 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             thick = absfilm.THICK(zIdx);                                   % [m] film thickness
             
 
-            % Expand nu_vap from [zIdx x 1] to [zIdx x nwall] so element-wise ops work
-            nu_vap_wall = repmat(nu_vap, 1, nwall);                        % [zIdx x nwall]
+            % One vapor Nusselt number column per film wall
+            if size(nu_vap,2) ~= nwall, nu_vap = repmat(nu_vap(:,1), 1, nwall); end
+            nu_vap_wall = nu_vap;                                          % [zIdx x nwall]
             
             % Pre-allocate htc
             htc_wake = zeros(length(zIdx), nwall);                         % [zIdx x nwall]
@@ -740,7 +752,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             end
             if err > options.ENTNUMTOL
                 disp('Okawa correlation : not converged')
-                absfilm.log('\nEntrainment number not converged at node %d after %d iterations. \nSlip residual = %g.\n',zIdx,it,err);
+                absfilm.inputSet.session.log.log('\nEntrainment number not converged at node %d after %d iterations. \nSlip residual = %g.\n',zIdx,it,err);
             end
 
             entnum = Cv.*rhog.*absfilm.mix.JG(zIdx).^2.*delta./sig;        % [-] Entrainment number

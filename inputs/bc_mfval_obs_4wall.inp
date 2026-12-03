@@ -1,0 +1,8 @@
+TIME      ! Time [s]                                                       > 0
+PRESSURE  ! System pressure [Pa]                                           > 150000
+HIN       ! Inlet enthalpy [J/kg]                                          > 399991
+MFLOW     ! Mass flow rate [kg/s]                                          > 0.0642
+POWER     ! Total power [W]                                                > 453.6
+WMESH     ! Power mesh cell lengths [m]                                    > 0.2625 0.2625
+WPOWER    ! Heat flux shape (NWMESH x NWALL): heated 36 mm walls 1 and 3   > 1.0 1.0 0.0 0.0 1.0 1.0 0.0 0.0
+END

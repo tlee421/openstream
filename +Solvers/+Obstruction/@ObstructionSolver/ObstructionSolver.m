@@ -120,27 +120,25 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             subset_StartIdx = obsSolver.axialBoundIndices(1,1);
             subset_length = diff(obsSolver.axialBoundIndices(:,1))+1;
             mixSolver(1) = mixSolver_unObs.subset(subset_StartIdx, subset_length, "inputSet", obsSolver.inputSet(1));
-            
-            disp(obsSolver.solverType.solverPath()); 
-            % Solver for the current step
-            stepSolver(1) = Solvers.(obsSolver.solverType.solverPath())(obsSolver.inputSet(1), mixSolver);
-            
-            % Solve
-            stepSolver(1).solve();
 
+            % Solver for the current step (the mixture subset is already
+            % solved when the mixture solver itself is used)
+            if obsSolver.solverType ~= InputEnums.SOLVER.MIXTURE
+                stepSolver = Solvers.(obsSolver.solverType.solverPath())(obsSolver.inputSet(1), mixSolver(1));
+                stepSolver.solve();
+            else
+                stepSolver = mixSolver(1);
+            end
 
             % Store stepSolver to solutionset
-            obsSolver.solutionSets(1).setSolver(stepSolver(1));
-            
+            obsSolver.solutionSets(1).setSolver(stepSolver);
 
-            
+
+
             % 2. Along the obstruction
-            
-            % Update inputSet P
-            for tIdx = 1:length(obsSolver.inputSet(2).bc)
-                obsSolver.inputSet(2).bc(tIdx).setProperty("PRESSURE", stepSolver(1).mixSolver.mixture(1).P(end));
-                obsSolver.inputSet(2).bc(tIdx).setProperty("HIN", stepSolver(1).mixSolver.mixture(1).H(end));
-            end
+
+            % Segment inlet P and HIN: outlet of the previous segment
+            obsSolver.setSegmentInlet(2, mixSolver(1));
             obsSolver.solutionSets(2) = SolutionSet( ...
                                             "OBS", ...
                                             obsSolver.inputSet(2), ...
@@ -151,31 +149,19 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             subset_length = diff(obsSolver.axialBoundIndices(:,2))+1;
             mixSolver(2) = mixSolver_unObs.subset(subset_StartIdx, subset_length, "inputSet", obsSolver.inputSet(2));
 
-            % % Set initSolver to true
-            % mixSolver(2) = Solvers.Mixture.MixtureSolver(obsSolver.inputSet(2), "solverMode","CONTINUE", "prevSolution", stepSolver(1).mixSolver);
-            % 
-            % % Solve mixSolver
-            % mixSolver(2).solve();
-            
-            % Create mixture solver if another solver is used
-            if obsSolver.solverType ~= InputEnums.SOLVER.MIXTURE                
-
-                % Create solver with previous solution
-                stepSolver(2) = Solvers.(obsSolver.solverType.solverPath())(obsSolver.inputSet(2), mixSolver(2),  "solverMode","CONTINUE",  "prevSolution", stepSolver(1));
-
-                % Solve
-                stepSolver(2).solve();
-                
+            % Field solver continuing from the previous segment
+            prevSolver = stepSolver;
+            if obsSolver.solverType ~= InputEnums.SOLVER.MIXTURE
+                stepSolver = Solvers.(obsSolver.solverType.solverPath())(obsSolver.inputSet(2), mixSolver(2),  "solverMode","CONTINUE",  "prevSolution", prevSolver);
+                stepSolver.solve();
             else
-                % Solve
-                %stepSolver(2) = mixSolver(2);
+                stepSolver = mixSolver(2);
             end
 
             % Store stepSolver to solutionset
-            obsSolver.solutionSets(2).setSolver(stepSolver(2));
-            %return
+            obsSolver.solutionSets(2).setSolver(stepSolver);
 
-            
+
             %   3. After the obstruction
 
             % Split post-obs segment into two tracks
@@ -184,11 +170,8 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             %Split into two tracks
             obsSolver.inputSet(end).SplitBySpanPosition(obs.WALL, obsSolver.spanBounds, obsSolver);
 
-            % Update inputSet P
-            for tIdx = 1:length(obsSolver.inputSet(3).bc)
-                obsSolver.inputSet(3).bc(tIdx).setProperty("PRESSURE", stepSolver(2).mixSolver.mixture(1).P(end));
-                obsSolver.inputSet(3).bc(tIdx).setProperty("HIN", stepSolver(2).mixSolver.mixture(1).H(end));
-            end
+            % Segment inlet P and HIN: outlet of the previous segment
+            obsSolver.setSegmentInlet(3, mixSolver(2));
 
             obsSolver.solutionSets(3) = SolutionSet( ...
                                             "NONOBS", ...
@@ -203,22 +186,22 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             mixSolver(3) = mixSolver_unObs.subset(subset_StartIdx, subset_length, ...
                 "inputSet", obsSolver.inputSet(3), "numNodes", obsSolver.segmentNumNodes(3));
 
-            % Create mixture solver if another solver is used
-            if obsSolver.solverType ~= InputEnums.SOLVER.MIXTURE                
+            % Give the post-obstruction mixture the two-track wall layout
+            % (per-wall heat flux, wall shear, near-wall data, ...)
+            mixSolver(3).splitWall(obs.WALL, obsSolver.inputSet(3).geometry.PERIM);
 
-                % Create solver without init
-                stepSolver(3) = Solvers.(obsSolver.solverType.solverPath())(obsSolver.inputSet(3), mixSolver(3),  "solverMode","CONTINUE",  "prevSolution", stepSolver(2));
-
-                % Solve
-                stepSolver(3).solve();
-                
+            % Field solver continuing from the previous segment (the wall
+            % split happens in the hand-off, see AbstractField.copyFlowProperties)
+            prevSolver = stepSolver;
+            if obsSolver.solverType ~= InputEnums.SOLVER.MIXTURE
+                stepSolver = Solvers.(obsSolver.solverType.solverPath())(obsSolver.inputSet(3), mixSolver(3),  "solverMode","CONTINUE",  "prevSolution", prevSolver);
+                stepSolver.solve();
             else
-                % Solve
-                stepSolver(3) = mixSolver(3);
+                stepSolver = mixSolver(3);
             end
 
             % Store stepSolver to solutionset
-            obsSolver.solutionSets(3).setSolver(stepSolver(3));
+            obsSolver.solutionSets(3).setSolver(stepSolver);
 
 
             % 4. Convergence checks 
@@ -248,9 +231,11 @@ classdef ObstructionSolver < Solvers.AbstractSolver
 
             % 1. Check for convergence of obsSolver object before trying to run wall HT solver
             if obsSolver.STATE ~= SolverState.SOLVEDCONVERGED
-                error('Obstruction solver not converged, aborting wall heat transfer calculation')
+                error('OBSTRUCTIONSOLVER:solveWallHT:notConverged', ...
+                    'Obstruction solver not converged, aborting wall heat transfer calculation')
             end
-            
+            obsSolver.requireFilm('solveWallHT');
+
             % 2. Create input arguments for HT functions
             obs = obsSolver.originalInputset.obs(1);                       % Initialize obstruction object, assume only one obs for now
             model = obsSolver.inputSet(3).model;                           % Initialize model file
@@ -260,7 +245,8 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             wallIdx = obs.WALL;                                            % Index of wall obs is on
             nwall = inputSet_wake.geometry.NWALL;                          % Number of walls
             numZ = solver.NZ;                                              % Number of axial nodes 
-            length = inputSet_wake.geometry.LENGTH;                        % Length of heated section
+            dzCell = diff(solver.Z(:));
+            nodeLength = ([dzCell; 0] + [0; dzCell])/2;                    % [m] axial length of the wall slice of each node
             W = model.WWALL/2;                                             % [m] half width of wall obs is on
             perim = obsSolver.originalInputset.geometry.PERIM(wallIdx);    % [m] perimeter of channel
             th = model.WALLTHICK;                                          % [m] thickness of wall 
@@ -291,10 +277,11 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             mask_dry = dry(:,2);                                           % boolean mask if wake is dry
             w_free_array(mask_dry) = -w_dryWake(mask_dry) + 2*W;           % [m] free stream width when the wake is dry
             w_free_array(~mask_dry) = 2*W - inputSet_wake.geometry.PERIM(wallIdx+1);  % [m] free stream width when the wake is wet
+            w_free_array = min(max(w_free_array, 0), 2*W);                 % [m] the wake cannot be wider than the wall
 
 
             % 6. Iterate through axial steps and compute 2D temperature profile
-            q_flux_array = solver.film.HFLUX;                              % [W/m^2] wall heat flux 
+            q_flux_array = solver.film.HFLUX(:,wallIdx);                   % [W/m^2] heat flux of the obstructed wall (same on both tracks)
             T_full = zeros(2*M,N,numZ);                                    % [K] Temperature distribution
             T_center = zeros(numZ,1);                                      % [K] Centerline temperature
             q_bot_total = zeros(numZ,1);                                   % [W] total heat flux out of surface exposed to ambient
@@ -303,11 +290,11 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             q_top_total = zeros(numZ,1);                                   % [W] total heat out of surface exposed to flow
 
             for i = 1:numZ
-                q_flux = mean(q_flux_array(i,:));                          % The heat fluxes on each wall should be identical but for some reason if they are not take the average
+                q_flux = q_flux_array(i);                                  % [W/m^2] wall heat flux
                 htc_fs = htc_freestream(i);                                % free stream HTC
                 htc_w = htc_wake(i);                                       % wake HTC
-                w_free = w_free_array(i);                                  % grab single free stream width at each axial position 
-                [x_full,y,T_full(:,:,i),T_center(i),q_bot(:,i),q_bot_total(i),q_top(:,i),q_top_total(i)]=ftoglass_ann_optim(M,N,W,th,k_wall,length,q_flux,w_free,htc_w,htc_fs,htc_amb,T_sat,T_amb);
+                w_free = w_free_array(i);                                  % grab single free stream width at each axial position
+                [x_full,y,T_full(:,:,i),T_center(i),q_bot(:,i),q_bot_total(i),q_top(:,i),q_top_total(i)]=ftoglass_ann_optim(M,N,W,th,k_wall,nodeLength(i),q_flux,w_free,htc_w,htc_fs,htc_amb,T_sat,T_amb);
             end
             
             % 6. Assign computed values to obssolver.htSolution object
@@ -329,42 +316,46 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             inputSet_wake = obsSolver.solutionSets(3).inputSet;            % Initialize input set object downstream of obs
             obs = obsSolver.originalInputset.obs(1);                       % Initialize obstruction object, assume only one obs for now
 
+            obsSolver.requireFilm('DRYWAKEW');
             if nargin < 2, zIdx = (1:solver.NZ).'; end
-            
+            zIdx = zIdx(:);
+            wallIdx = obs.WALL;                                            % Index of wall obs is on
+            wallWidth = obsSolver.originalInputset.geometry.PERIM(wallIdx); % [m] width of the obstructed wall
+
             switch model.DRYWAKEWIDTH
                 case InputEnums.DRYWAKEWIDTH.EMPIRICAL
                     %Initialize parameters to compute obstruction boiling number Bo_obs
-                    wallIdx = obs.WALL;                                    % Index of wall obs is on
                     m_dot = solver.film.W;                                 % [kg/s] Array of mass flow rate behind obstruction
                     m_dot_wake_ini= m_dot(1,wallIdx+1);                    % [kg/s] Initial mass flow rate in wake
                     w_wake  = inputSet_wake.geometry.PERIM(wallIdx+1);     % [m] Width of the hydrodynamic wake
                     hfg = solver.fluid.HFG;                                % [J/kg] latent heat of evaporation
                     hflux = solver.film.HFLUX(zIdx,wallIdx+1);             % [W/m^2] wall heat flux within the wake
-                    z_ini = solver.Z(1);                                   % [m] axial position at first node post obstruction
-                    L_obs = solver.Z(zIdx) - z_ini;                        % [m] axial distance from obstruction to node at zIdx
+                    z_obs = mean(obsSolver.axialBounds(2:3));              % [m] axial position of the obstruction center
+                    L_obs = max(solver.Z(zIdx) - z_obs, 0);                % [m] axial distance from obstruction center to node at zIdx
                     Bo_wake = hflux .* w_wake .* L_obs/ (m_dot_wake_ini * hfg); % [-] Wake boiling number
+                    Bo_wake(isnan(Bo_wake)) = 0;                           % no heat flux and no wake film: no dry wake
 
-                   
+
                     wake_ratio_func = -5 + 0.0058*Bo_wake + (6.3325 * Bo_wake.^1.6617)./(0.1719^1.6617 + Bo_wake.^1.6617); %Empirical curve fit for wake ratio as a function of Bo_obs
                     wake_ratio = max(0, wake_ratio_func);                  %limit wake ratio to a minimum value of 0
+                    wake_ratio(isnan(wake_ratio)) = Inf;                   % Bo = Inf (no film entering the wake): wall-wide dry wake, capped below
 
                     dryWakeWidth = w_wake * wake_ratio;                    %[m] dry wake width
 
                 case InputEnums.DRYWAKEWIDTH.TWOTRACK
                     WL_max = model.WLDRY;                                  % [kg/s-m] Mass flow rate per unit perimieter that dryout is assumed to occur at
-                    wallIdx = obs.WALL;                                    % Index of wall obs is on
                     WL = solver.film.WL;                                   % [kg/s] Array of mass flow rate per unit perimeter behind obstruction
-                    WL_wake = WL(:,wallIdx+1);                             % [kg/s-m] Array of mass flow rate per unit perimeter within the wake 
+                    WL_wake = WL(zIdx,wallIdx+1);                          % [kg/s-m] Array of mass flow rate per unit perimeter within the wake
                     w_wake  = inputSet_wake.geometry.PERIM(wallIdx+1);     % [m] Width of the hydrodynamic wake
 
                     dryMask = WL_wake<WL_max;                              % Boolean mask of whether a node is dry or not
 
-                    dryWakeWidth = w_wake*dryMask;                         % If WL<WDRY then dry wake will be equal to hydrodynamic wake, otherwise it will equal 0 
+                    dryWakeWidth = w_wake*dryMask;                         % If WL<WDRY then dry wake will be equal to hydrodynamic wake, otherwise it will equal 0
             end
 
-            
-            
-        
+            % The dry wake cannot be wider than the obstructed wall
+            dryWakeWidth = min(dryWakeWidth, wallWidth);
+
         end
        
 
@@ -496,44 +487,48 @@ classdef ObstructionSolver < Solvers.AbstractSolver
 
         end
 
-        function plotter = plotz(obsSolver, tIdx, opts)
-            %PLOTZ Plots spatial (axial distribution) of a selected parameter for each obstruction solver region.
+        function figs = plotz(obsSolver, tIdx, opts)
+            %PLOTZ Axial distributions of three-field parameters along the full channel.
             %
-            % Generates axial plots of selected parameters at a specified
-            % time indicies
-            % The obstruction domain is divided into three regions: before,
-            % on, and after the obstruction. This method
-            % delegates to each region's solver plotz method.
+            % Plots the three solution segments (pre-obstruction, along the
+            % obstruction, post-obstruction) together, in the same style as
+            % :meth:`Solvers.ThreeField.ThreeFieldSolver.plotz`. One figure
+            % is made per wall, with one tile per display parameter.
+            %
+            % On the obstructed wall the post-obstruction segment has two
+            % tracks: the free stream and the wake. Film lines are coloured
+            % by track (pre-obstruction, along obstruction, free stream,
+            % wake). Other quantities keep their usual style; per-wall
+            % quantities of the wake track are drawn dashed with the
+            % suffix " - Wake". Channel-wide quantities (drop, vapor, ...)
+            % are drawn once per segment.
             %
             % Inputs:
             %
             % - obsSolver     — :class:`Solvers.Obstruction.ObstructionSolver` object
-            % - tIdx          — Time index or indices (vector of positive integers)
-            % - opt.display   — Parameter(s) to display (delegated to each solver)
-            % - opt.label     — Corresponding labels for display parameters
-            % - opt.unit      — Units for each parameter
-            % - opt.field     — Field to plot (delegated to each solver)
-            % - opts.solveMode    — Solve mode: 'REAL' or 'NULL'
-            % - opts.wall         — Wall index(es) to plot
-            % - opts.zIdx         — Axial indices to include in the plot
-            % - opts.annular      — Logical flag to plot annular two-phase flow parameters only from the onset of annular flow
-            % - opts.unitTemp     — Temperature unit: 'K' or 'C'
-            % - opts.arrangement  — Plot arrangement: 'flow', 'vertical', or 'horizontal'
-            % - opts.resize       — Resize factor for plot scaling
+            % - tIdx          — Time index (scalar, default: last time step)
+            % - opts.display  — Parameter(s) to display, as in ThreeFieldSolver.plotz
+            % - opts.wall     — Wall index(es) of the original geometry (default: obstructed wall)
+            % - opts.annular  — Plot pre-obstruction film parameters only from the onset of annular flow
+            % - opts.obstructions — Mark the obstruction leading and trailing edges
+            % - opts.solveMode, opts.unitTemp, opts.arrangement, opts.nearWall — passed to ThreeFieldSolver.plotz
+            % - opts.resize   — Resize factor for plot scaling (0: none)
+            %
+            % Output:
+            %
+            % - figs — Figure handle(s), one per wall
             %
             % Notes:
             %
-            % - Plotting is delegated to each region's solver (before, on, after obstruction)
-            % - Each region's solver determines which parameters can be plotted
-            % - Figure titles indicate the obstruction region being plotted
+            % - Only the figures created by this call are used and deleted;
+            %   other open figures are not affected.
 
             arguments
                 obsSolver
-                tIdx              (:,1) double {mustBeInteger,mustBePositive}                                         = []
+                tIdx              double {mustBeScalarOrEmpty,mustBeInteger,mustBePositive}                  = []
                 opts.display      {matlab.system.mustBeMember(opts.display,{'HFLUX','W','WL','U','THICK','FWE','FME','DME','ALL','VR'})} = {'HFLUX','W','U'}
                 opts.solveMode    {mustBeMember(opts.solveMode,{'REAL','NULL'})}                                      = 'REAL'
-                opts.wall         (1,:) double {mustBeVector,mustBeInteger,mustBePositive}                            = 1
-                opts.zIdx         (:,1) double {mustBeVector,mustBeInteger,mustBePositive}                            = []
+                opts.wall         (1,:) double {mustBeInteger,mustBePositive}                                         = []
                 opts.obstructions (1,1) logical                                                                       = false
                 opts.annular      (1,1) logical                                                                       = true
                 opts.unitTemp     {mustBeMember(opts.unitTemp,{'K','C'})}                                             = 'K'
@@ -541,314 +536,165 @@ classdef ObstructionSolver < Solvers.AbstractSolver
                 opts.resize       (1,1) double {mustBeNonnegative}                                                    = 0
                 opts.nearWall     (1,1) logical                                                                       = false
             end
-            
-            %Grab display parameter
-            displayParam = opts.display;
 
-            %Surpress Figure display
-            set(groot, 'DefaultFigureVisible', 'off')
-            %Plot the three field mass results for the three tracks
-            obsSolver.solutionSets(1).solver.plotz('display',displayParam);
-            obsSolver.solutionSets(2).solver.plotz('display',displayParam, 'oafLine', false, 'annular', false);
-            obsSolver.solutionSets(3).solver.plotz('display',displayParam,'oafLine', false, 'annular',false);
-            %Restore Figure display
-            set(groot, 'DefaultFigureVisible', 'on');
-            
-            %Find and sort figures to get the last 4
-            allFigures = findall(groot, 'Type', 'figure');
-            % Filter out invalid/deleted figure handles
-            allFigures = allFigures(isvalid(allFigures));
-            % Guard: exit early if no valid figures found
-            if isempty(allFigures)
-                warning('No valid figures found.');
-                return;
+            obs = obsSolver.originalInputset.obs(1);
+            obsWall = obs.WALL;
+            segSolvers = arrayfun(@(s) s.solver, obsSolver.solutionSets, 'UniformOutput', false);
+            if numel(segSolvers) < 3 || any(cellfun(@isempty, segSolvers))
+                error('OBSTRUCTIONSOLVER:plotz:notSolved', 'Solve the obstruction solver before plotting.');
             end
-            figNumbers = [allFigures.Number];
-            [~, sortIdx] = sort(figNumbers, 'descend');
-            targetFigures = allFigures(sortIdx(end:-1:max(end-3,1)));
-
-
-            % 1. COLLECT AXIS AND STORE PROPERTIES
-            targetAxes = [];
-            for i = 1:length(targetFigures)
-                ax = findall(targetFigures(i), 'Type', 'axes');
-                targetAxes = [targetAxes; ax];
+            if isempty(opts.wall), opts.wall = obsWall; end
+            if isempty(tIdx)
+                if strcmp(opts.solveMode,'REAL'), tIdx = numel(segSolvers{1}.film); else, tIdx = 1; end
             end
-            % Scrape style from first plot
-            refAx  = targetAxes(1);
-            refFig = ancestor(refAx, 'figure');            
-            % Figure-level position
-            figPos = get(refFig, 'Position');            
-            % Axes-level appearance
-            styleFields.LineWidth          = get(refAx, 'LineWidth');
-            styleFields.FontName           = get(refAx, 'FontName');
-            styleFields.FontSize           = get(refAx, 'FontSize');
-            styleFields.FontWeight         = get(refAx, 'FontWeight');
-            styleFields.Box                = get(refAx, 'Box');
-            styleFields.Color              = get(refAx, 'Color');
-            styleFields.XColor             = get(refAx, 'XColor');
-            styleFields.YColor             = get(refAx, 'YColor');
-            styleFields.XScale             = get(refAx, 'XScale');
-            styleFields.YScale             = get(refAx, 'YScale');
-            styleFields.TickDir            = get(refAx, 'TickDir');
-            styleFields.TickLength         = get(refAx, 'TickLength');           
-            % Grid
-            styleFields.XGrid              = get(refAx, 'XGrid');
-            styleFields.YGrid              = get(refAx, 'YGrid');
-            styleFields.GridAlpha          = get(refAx, 'GridAlpha');
-            styleFields.GridColor          = get(refAx, 'GridColor');
-            styleFields.GridLineStyle      = get(refAx, 'GridLineStyle');
-            styleFields.XMinorGrid         = get(refAx, 'XMinorGrid');
-            styleFields.YMinorGrid         = get(refAx, 'YMinorGrid');
-            styleFields.MinorGridAlpha     = get(refAx, 'MinorGridAlpha');
-            styleFields.MinorGridColor     = get(refAx, 'MinorGridColor');
-            styleFields.MinorGridLineStyle = get(refAx, 'MinorGridLineStyle');          
-            % Axes position/size within figure (normalized units)
-            oldUnits = get(refAx, 'Units');
-            set(refAx, 'Units', 'normalized');
-            axPos  = get(refAx, 'Position');
-            axOPos = get(refAx, 'OuterPosition');
-            set(refAx, 'Units', oldUnits);
-            
 
-            % 2. COLLECT METADATA (titles, labels, axis limits)
-            allTitles  = {};
-            allXLabels = {};
-            allYLabels = {};
-            allXLims   = [];
-            allYLims   = [];
-            
-            for i = 1:length(targetAxes)
-                ax = targetAxes(i);
-            
-                t = get(get(ax, 'Title'),  'String');
-                x = get(get(ax, 'XLabel'), 'String');
-                y = get(get(ax, 'YLabel'), 'String');
-            
-                if ~isempty(t), allTitles{end+1}  = t; end
-                if ~isempty(x), allXLabels{end+1} = x; end
-                if ~isempty(y), allYLabels{end+1} = y; end
-            
-                allXLims = [allXLims; get(ax, 'XLim')];
-                allYLims = [allYLims; get(ax, 'YLim')];
-            end
-            
+            % Track names
+            trackNames = ["Pre-obstruction", "Along obstruction", "Free stream", "Wake"];
 
-            % 3. CREATE MASTER FIGURE
-            masterFig = figure('Color', get(refFig, 'Color'), 'Position', figPos);
-            masterAx  = axes(masterFig);
-            set(masterAx, 'Units', 'normalized', 'Position', axPos, 'OuterPosition', axOPos);
-            hold(masterAx, 'on');
-            % Apply all scraped axis properties
-            fieldNames = fieldnames(styleFields);
-            for f = 1:length(fieldNames)
-                try
-                    set(masterAx, fieldNames{f}, styleFields.(fieldNames{f}));
-                catch
-                    % Skip anything that doesn't apply to axes
+            % Common options passed to the segment plots
+            common = {'display', opts.display, 'solveMode', opts.solveMode, ...
+                      'unitTemp', opts.unitTemp, 'arrangement', opts.arrangement, ...
+                      'nearWall', opts.nearWall};
+
+            % Segment figures are created invisibly; the default is
+            % restored and temporary figures deleted even on error
+            oldVisible = get(groot, 'DefaultFigureVisible');
+            set(groot, 'DefaultFigureVisible', 'off');
+            tempFigs = gobjects(0);
+            try
+
+            figs = gobjects(1, numel(opts.wall));
+            for iw = 1:numel(opts.wall)
+                w = opts.wall(iw);
+
+                % Wall index of each track in each segment
+                if w == obsWall
+                    tracks = struct('seg', {1, 2, 3, 3}, 'wall', {w, w, w, w+1}, 'name', num2cell(trackNames));
+                else
+                    w3 = w + (w > obsWall);                                % walls after the split shift by one
+                    tracks = struct('seg', {1, 2, 3}, 'wall', {w, w, w3}, ...
+                                    'name', {"Pre-obstruction", "Along obstruction", "Post-obstruction"});
                 end
-            end
-            
 
-            % 4. COPY AND ADD LINES FROM FIGURES
-            segmentNames = {'Pre-obstruction', 'Along obstruction', 'Free stream', 'Wake'};
-            
-            legendHandles = [];
-            legendLabels  = {};
-            seenLabels    = {};
-            filmHandles   = containers.Map('KeyType', 'int32', 'ValueType', 'any');
-            
-            % --- First pass: collect colors already used by non-film lines ---
-            takenColors = [];
-            for i = 1:length(targetAxes)
-                linesInAxis = findobj(targetAxes(i), 'Type', 'line');
-                for j = 1:length(linesInAxis)
-                    origName = strtrim(get(linesInAxis(j), 'DisplayName'));
-                    isFilm   = ~isempty(regexpi(origName, '^film$', 'once'));
-                    if ~isFilm
-                        takenColors = [takenColors; get(linesInAxis(j), 'Color')];
+                % One three-field figure per track
+                trackFigs = gobjects(1, numel(tracks));
+                for k = 1:numel(tracks)
+                    isFirst = tracks(k).seg == 1;
+                    p = segSolvers{tracks(k).seg}.plotz(tIdx, common{:}, 'wall', tracks(k).wall, ...
+                        'annular', isFirst && opts.annular, 'oafLine', isFirst, 'resize', opts.resize*isFirst);
+                    trackFigs(k) = p.gcf();
+                    tempFigs(end+1) = trackFigs(k); %#ok<AGROW>
+                end
+
+                % Film colours by track, distinct from the colours of the
+                % other quantities shown
+                trackColors = pickTrackColors(trackFigs, numel(tracks));
+
+                % The pre-obstruction figure becomes the combined figure
+                master = trackFigs(1);
+                masterAxes = tileAxes(master);
+                for k = 2:numel(tracks)
+                    srcAxes = tileAxes(trackFigs(k));
+                    isWake = tracks(k).seg == 3 && w == obsWall && tracks(k).wall == obsWall + 1;
+                    if isWake
+                        freeAxes = tileAxes(trackFigs(k-1));               % free-stream track of the same segment
                     end
-                end
-            end
-            takenColors = unique(takenColors, 'rows');
-            
-            % --- Pick 4 colors for film segments that don't clash with taken colors ---
-            candidateColors = [
-                0.00, 0.45, 0.74;
-                0.85, 0.33, 0.10;
-                0.93, 0.69, 0.13;
-                0.49, 0.18, 0.56;
-                0.47, 0.67, 0.19;
-                0.30, 0.75, 0.93;
-                0.64, 0.08, 0.18;
-                0.07, 0.62, 0.62;
-                0.20, 0.20, 0.80;
-                0.80, 0.20, 0.60;
-            ];
-            
-            filmColors = [];
-            for k = 1:size(candidateColors, 1)
-                c = candidateColors(k,:);
-                if ~isempty(takenColors)
-                    dists = sqrt(sum((takenColors - c).^2, 2));
-                    if min(dists) < 0.3
-                        continue;
-                    end
-                end
-                filmColors = [filmColors; c];
-                if size(filmColors, 1) == 4
-                    break;
-                end
-            end
-            
-            % Fallback: pad with lines(4) if not enough distinct colors found
-            if size(filmColors, 1) < 4
-                filmColors = [filmColors; lines(4 - size(filmColors, 1))];
-            end
-            
-            % --- Scrape film marker style from first film line found ---
-            filmMarker          = 'o';
-            filmMarkerSize      = 6;
-            filmMarkerFaceColor = 'none';
-            filmMarkerEdgeColor = 'auto';
-            filmLineStyle       = '-';
-            
-            found = false;
-            for i = 1:length(targetAxes)
-                if found, break; end
-                linesInAxis = findobj(targetAxes(i), 'Type', 'line');
-                for j = 1:length(linesInAxis)
-                    origName = strtrim(get(linesInAxis(j), 'DisplayName'));
-                    if ~isempty(regexpi(origName, '^film$', 'once'))
-                        filmMarker          = get(linesInAxis(j), 'Marker');
-                        filmMarkerSize      = get(linesInAxis(j), 'MarkerSize');
-                        filmMarkerFaceColor = get(linesInAxis(j), 'MarkerFaceColor');
-                        filmMarkerEdgeColor = get(linesInAxis(j), 'MarkerEdgeColor');
-                        filmLineStyle       = get(linesInAxis(j), 'LineStyle');
-                        found = true;
-                        break;
-                    end
-                end
-            end
-            
-            % --- Second pass: copy lines ---
-            for i = 1:length(targetAxes)
-                linesInAxis = findobj(targetAxes(i), 'Type', 'line');
-            
-                for j = 1:length(linesInAxis)
-                    newLine  = copyobj(linesInAxis(j), masterAx);
-                    origName = strtrim(get(linesInAxis(j), 'DisplayName'));
-                    isFilm   = ~isempty(regexpi(origName, '^film$', 'once'));
-            
-                    if isFilm
-                        set(newLine, ...
-                            'Color',           filmColors(i,:), ...
-                            'DisplayName',     '', ...
-                            'LineStyle',       filmLineStyle, ...
-                            'Marker',          filmMarker, ...
-                            'MarkerSize',      filmMarkerSize, ...
-                            'MarkerFaceColor', filmMarkerFaceColor, ...
-                            'MarkerEdgeColor', filmMarkerEdgeColor);
-            
-                        if ~isKey(filmHandles, int32(i))
-                            filmHandles(int32(i)) = newLine;
-                        end
-                    else
-                        set(newLine, 'DisplayName', '');
-            
-                        if ~isempty(origName) && ~any(strcmp(seenLabels, origName))
-                            seenLabels{end+1}   = origName;
-                            legendHandles       = [legendHandles; newLine];
-                            legendLabels{end+1} = origName;
+                    for a = 1:numel(masterAxes)
+                        for ln = flipud(findobj(srcAxes(a), 'Type', 'line', 'HandleVisibility', 'on')).'
+                            name = string(ln.DisplayName);
+                            if name ~= "Film" && isWake
+                                % Channel-wide quantities are identical on both tracks: skip
+                                twin = findobj(freeAxes(a), 'Type', 'line', 'DisplayName', ln.DisplayName);
+                                if ~isempty(twin) && isequaln(twin(1).YData, ln.YData)
+                                    continue
+                                end
+                            end
+                            newLine = copyobj(ln, masterAxes(a));
+                            if name == "Film"
+                                newLine.DisplayName = "Film - " + tracks(k).name;
+                                newLine.Color = trackColors(k,:);
+                            elseif isWake
+                                newLine.DisplayName = name + " - Wake";
+                                newLine.LineStyle = '--';
+                            else
+                                newLine.HandleVisibility = 'off';          % continuation of the pre-obstruction line
+                            end
                         end
                     end
                 end
+
+                % Finish each tile: track legend, full-channel x range
+                zRange = [segSolvers{1}.Z(1), segSolvers{3}.Z(end)];
+                for a = 1:numel(masterAxes)
+                    ax = masterAxes(a);
+                    for ln = findobj(ax, 'Type', 'line', 'DisplayName', 'Film').'
+                        ln.DisplayName = "Film - " + tracks(1).name;
+                        ln.Color = trackColors(1,:);
+                    end
+                    xlim(ax, zRange);
+                    ax.YLimMode = 'auto';
+                    ylim(ax, ylim(ax));                                    % updates the onset-of-annular-flow line
+                    if opts.obstructions
+                        xline(ax, obsSolver.axialBounds(2:3), ':', 'Color', [0.5 0.5 0.5], ...
+                            'LineWidth', 1.2, 'HandleVisibility', 'off');
+                    end
+                    delete(ax.Legend);                                     % rebuild: the native legend does not list the copied tracks
+                    legend(ax, 'show', 'Location', 'best');
+                end
+
+                % Title
+                layout = findobj(master, 'Type', 'tiledlayout');
+                newTitle = sprintf('Two-track solver: axial distributions of three-field parameters at %0.3f [s] - Wall %u', ...
+                    segSolvers{1}.film(min(tIdx, numel(segSolvers{1}.film))).TIME, w);
+                layout.Title.String = newTitle;
+                master.Name = newTitle;
+
+                % Keep the combined figure, delete the other track figures
+                tempFigs(tempFigs == master) = [];
+                delete(trackFigs(2:end));
+                figs(iw) = master;
             end
 
-            %Add OAF dashed line
-            % Find the first x position where Film or Drop data begins in segment 1
-            onsetX = [];
-            linesInSeg1 = findobj(targetAxes(1), 'Type', 'line');
-            
-            for j = 1:length(linesInSeg1)
-                origName = strtrim(get(linesInSeg1(j), 'DisplayName'));
-                isFilmOrDrop = ~isempty(regexpi(origName, '^(film|drop)$', 'once'));
-            
-                if isFilmOrDrop
-                    xData = get(linesInSeg1(j), 'XData');
-                    yData = get(linesInSeg1(j), 'YData');
-            
-                    % Find first index where value is non-zero and non-NaN
-                    validIdx = find(~isnan(yData) & yData > 0, 1, 'first');
-            
-                    if ~isempty(validIdx)
-                        candidate = xData(validIdx);
-                        if isempty(onsetX) || candidate < onsetX
-                            onsetX = candidate;  % take the earliest across film and drop
+            catch err
+                set(groot, 'DefaultFigureVisible', oldVisible);
+                delete(tempFigs(isgraphics(tempFigs)));
+                rethrow(err);
+            end
+            set(groot, 'DefaultFigureVisible', oldVisible);
+            set(figs, 'Visible', 'on');
+
+            % Nested helpers share the workspace of plotz: they use their
+            % own variable names (t*) to avoid overwriting plotz variables
+            function tAxes = tileAxes(tFig)
+                % Axes of a figure in tile order
+                tAxes = findobj(tFig, 'Type', 'axes');
+                [~, tOrder] = sort(arrayfun(@(x) x.Layout.Tile, tAxes));
+                tAxes = tAxes(tOrder);
+            end
+
+            function colors = pickTrackColors(tFigs, nTracks)
+                % Film track colours from the SolverPlotter (three-field
+                % plotz) colour scheme. The first track keeps the usual
+                % film colour; the other tracks use the remaining scheme
+                % colours that no other (non-film) line in the figures
+                % uses. Yellow (#EDB120) is never used.
+                filmColor = validatecolor(Solvers.SolverPlotter.fieldName2plotStyle('Film').Color);
+                scheme = validatecolor(["#7E2F8E","#4DBEEE","#A2142F","#808080","#0072BD","#77AC30","#D95319"], 'multiple');
+                taken = zeros(0,3);
+                for tFig = tFigs
+                    for tLine = findobj(tFig, 'Type', 'line').'
+                        if ~strcmp(tLine.DisplayName, 'Film') && isnumeric(tLine.Color)
+                            taken(end+1,:) = tLine.Color; %#ok<AGROW>
                         end
                     end
                 end
+                isFree = @(c) isempty(taken) || min(vecnorm(taken - c, 2, 2)) > 1e-3;
+                scheme = scheme(vecnorm(scheme - filmColor, 2, 2) > 1e-3, :);
+                free = scheme(arrayfun(@(i) isFree(scheme(i,:)), 1:size(scheme,1)), :);
+                used = scheme(~ismember(scheme, free, 'rows'), :);
+                colors = [filmColor; free; used];                          % scheme colours shared with other lines only if needed
+                colors = colors(1:min(nTracks, size(colors,1)), :);
             end
-            
-            % Draw the OAF line if found
-            if ~isempty(onsetX)
-                yLimsCurrent = [min(allYLims(:,1)), max(allYLims(:,2))];
-                line(masterAx, [onsetX onsetX], yLimsCurrent, ...
-                    'Color',     [1 0 0], ...
-                    'LineStyle', '--', ...
-                    'LineWidth', 1.5, ...
-                    'DisplayName', '');
-            end
-            
-            % Append film legend entries in segment order
-            for i = 1:length(segmentNames)
-                if isKey(filmHandles, int32(i))
-                    legendHandles       = [legendHandles; filmHandles(int32(i))];
-                    legendLabels{end+1} = ['Film - ' segmentNames{i}];
-                end
-            end
-            
-            hold(masterAx, 'off');
-            
-
-            % 5. APPLY METADATA TO MASTER AXES          
-            % Title
-            uniqueTitles = unique(allTitles, 'stable');
-            if numel(uniqueTitles) == 1
-                title(masterAx, uniqueTitles{1});
-            elseif numel(uniqueTitles) > 1
-                title(masterAx, strjoin(uniqueTitles, ' | '));
-            end
-            
-            % X label
-            uniqueXLabels = unique(allXLabels, 'stable');
-            if numel(uniqueXLabels) == 1
-                xlabel(masterAx, uniqueXLabels{1});
-            elseif numel(uniqueXLabels) > 1
-                xlabel(masterAx, strjoin(uniqueXLabels, ' / '));
-            end
-            
-            % Y label
-            uniqueYLabels = unique(allYLabels, 'stable');
-            if numel(uniqueYLabels) == 1
-                ylabel(masterAx, uniqueYLabels{1});
-            elseif numel(uniqueYLabels) > 1
-                ylabel(masterAx, strjoin(uniqueYLabels, ' / '));
-            end
-            
-            % Axis limits spanning all source axes
-            if ~isempty(allXLims)
-                xlim(masterAx, [min(allXLims(:,1)), max(allXLims(:,2))]);
-            end
-            if ~isempty(allYLims)
-                ylim(masterAx, [min(allYLims(:,1)), max(allYLims(:,2))]);
-            end
-            
-            % Legend
-            legend(masterAx, legendHandles, legendLabels, 'Location', 'best');
-            
-            % 6. CLEAN UP WORKSPACE
-            close(targetFigures);
         end
 
         function plotzt(obsSolver, opt)
@@ -934,42 +780,120 @@ classdef ObstructionSolver < Solvers.AbstractSolver
             end
         end
 
-         function saveResults(ffSolver, opts)
-        %SAVERESULTS
-        %
-        arguments
-            ffSolver
-            opts.saveFormat {mustBeMember(opts.saveFormat,["MAT"])}   = "MAT"
-        end
-            session = ffSolver.inputSet.session;
-            switch opts.saveFormat
-                case "MAT"
-                    results = struct( ...
-                                'Z', ffSolver.Z, ...
-                                'TIME', ffSolver.TIME, ...
-                                'sessionName', session.name, ...
-                                'boundaryConditions', ffSolver.boundaryConditions, ...
-                                'filmInit', struct(ffSolver.filmInit), ...
-                                'dropInit', struct(ffSolver.dropInit), ...
-                                'film', struct(ffSolver.film), ...
-                                'base', struct([ffSolver.film.base]), ...
-                                'wave', struct([ffSolver.film.wave]), ...
-                                'drop', struct(ffSolver.drop));
-                    
-                    if isfolder(session.directory)
-                        save( ...
-                            fullfile( ...
-                                session.directory, strcat(session.name,'.mat')), ...
-                            '-struct', ...
-                            "results", ...
-                            "-mat" ...
-                        );
-                    else
-                        error('%s does not exist. Check Session.log.LOGMODE. Try session.makeSessionDirectory()');
-                    end
+        function saveResults(obsSolver, opts)
+            %SAVERESULTS Save the obstruction solution to <session.name>.mat
+            %
+            % The file holds the obstruction layout (axial and span
+            % bounds, obstructed wall), the wall heat transfer solution
+            % (if solved) and one entry per segment in ``segments``
+            % (pre-obstruction, along obstruction, post-obstruction) with
+            % its axial nodes, time steps, wall perimeters, state and the
+            % field results of its solver (mixture, film, drop, liquid,
+            % vapor, ... as present).
+
+            arguments
+                obsSolver
+                opts.saveFormat {mustBeMember(opts.saveFormat,["MAT"])}   = "MAT"
             end
 
+            session = obsSolver.inputSet(1).session;
+            if ~isfolder(session.directory)
+                error('OBSTRUCTIONSOLVER:saveResults:noDirectory', ...
+                    '%s does not exist. Check Session.log.LOGMODE. Try session.makeSessionDirectory()', session.directory);
+            end
 
+            % struct() on solver field objects is intended here
+            warnState = warning('off', 'MATLAB:structOnObject');
+            restoreWarn = onCleanup(@() warning(warnState));
+
+            obs = obsSolver.originalInputset.obs(1);
+            results = struct( ...
+                'sessionName',       session.name, ...
+                'solverType',        string(obsSolver.solverType), ...
+                'STATE',             string(obsSolver.STATE), ...
+                'obstructedWall',    obs.WALL, ...
+                'axialBounds',       obsSolver.axialBounds, ...
+                'axialBoundIndices', obsSolver.axialBoundIndices, ...
+                'segmentNumNodes',   obsSolver.segmentNumNodes, ...
+                'spanBounds',        obsSolver.spanBounds, ...
+                'htSolution',        obsSolver.htSolution);
+            if ~isempty(obsSolver.htSolution)
+                results.dryWakeWidth = obsSolver.DRYWAKEW();
+            end
+
+            segNames = ["preObstruction", "alongObstruction", "postObstruction"];
+            fieldNames = ["mixture", "liquid", "vapor", "film", "drop", "base", "wave"];
+            segments = struct('name', {}, 'Z', {}, 'TIME', {}, 'PERIM', {}, 'STATE', {}, 'fields', {});
+            for k = 1:numel(obsSolver.solutionSets)
+                s = obsSolver.solutionSets(k).solver;
+                if isempty(s), continue; end
+                fields = struct();
+                if isprop(s, 'mixSolver') && ~isempty(s.mixSolver)
+                    fields.mixture = struct(s.mixSolver.mixture);
+                end
+                for f = fieldNames
+                    if isprop(s, f) && ~isempty(s.(f)) && ~isfield(fields, f)
+                        fields.(f) = struct(s.(f));
+                    end
+                end
+                segments(end+1) = struct( ...
+                    'name',   segNames(min(k, numel(segNames))), ...
+                    'Z',      s.Z, ...
+                    'TIME',   s.TIME, ...
+                    'PERIM',  obsSolver.solutionSets(k).inputSet.geometry.PERIM, ...
+                    'STATE',  string(s.STATE), ...
+                    'fields', fields); %#ok<AGROW>
+            end
+            results.segments = segments;
+
+            switch opts.saveFormat
+                case "MAT"
+                    save(fullfile(session.directory, strcat(session.name,'.mat')), '-struct', "results", "-mat");
+            end
+        end
+
+    end
+
+    methods (Access = private)
+
+        function requireFilm(obsSolver, caller)
+            %REQUIREFILM Error unless the post-obstruction solver has a film field.
+            s = obsSolver.solutionSets(end).solver;
+            if isempty(s) || ~isprop(s, 'film') || isempty(s.film)
+                error(sprintf('OBSTRUCTIONSOLVER:%s:noFilm', caller), ...
+                    '%s needs a solved film field (THREEFIELD solver); solver type is %s.', ...
+                    caller, string(obsSolver.solverType));
+            end
+        end
+
+        function setSegmentInlet(obsSolver, segIdx, prevMixSolver)
+            %SETSEGMENTINLET Inlet boundary conditions of segment segIdx.
+            %
+            % Sets PRESSURE and HIN of every boundary condition time step
+            % of the segment to the outlet pressure and enthalpy of the
+            % previous segment's mixture solution at that time
+            % (interpolated in time, held constant outside the solved
+            % time range).
+
+            mixArr = prevMixSolver.mixture(:);
+            Pout = arrayfun(@(m) m.P(end), mixArr);
+            Hout = arrayfun(@(m) m.H(end), mixArr);
+            tSol = prevMixSolver.TIME(:);
+            n = min(numel(tSol), numel(mixArr));
+            tSol = tSol(1:n); Pout = Pout(1:n); Hout = Hout(1:n);
+
+            bcs = obsSolver.inputSet(segIdx).bc;
+            for tIdx = 1:numel(bcs)
+                if n == 1
+                    P = Pout; H = Hout;
+                else
+                    t = min(max(bcs(tIdx).TIME, tSol(1)), tSol(end));
+                    P = interp1(tSol, Pout, t);
+                    H = interp1(tSol, Hout, t);
+                end
+                bcs(tIdx).setProperty("PRESSURE", P);
+                bcs(tIdx).setProperty("HIN", H);
+            end
         end
 
     end

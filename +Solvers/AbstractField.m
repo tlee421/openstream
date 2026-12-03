@@ -221,7 +221,7 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                 % Mesh check (not required for "continue" as src and target
                 % may intentionally have different meshes)
                 if opts.copyMode == "full" || opts.copyMode == "rest"
-                    if srcObj.Z ~= targetObj(i).Z
+                    if ~isequal(srcObj.Z, targetObj(i).Z)
                         classType = class(srcObj);
                         throw( ...
                             MException( ...
@@ -234,6 +234,7 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
 
                 % Copy properties
                 propNames = srcObj.flowProperties;
+                wakeMassRatio = [];                                        % film mass fraction entering the wake track (computed when first needed)
                 for j = 1:length(propNames)
 
                     if opts.copyMode == "full"
@@ -241,17 +242,18 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                         targetObj(i).(propNames{j}) = srcObj.(propNames{j});
 
                     elseif opts.copyMode == "rest"
-                        % Partial copy, preserving inlet conditions (index 1)
+                        % Partial copy, preserving inlet conditions (first
+                        % axial row, for every wall)
                         if isstruct(targetObj(i).(propNames{j})) && isscalar(targetObj(i).(propNames{j}))
                             % Scalar structs are copied per field
                             structFields = fieldnames(targetObj(i).(propNames{j}));
                             for ii = 1:length(structFields)
-                                targetObj(i).(propNames{j}).(structFields{ii})(2:end) = ...
-                                    srcObj.(propNames{j}).(structFields{ii})(2:end);
+                                targetObj(i).(propNames{j}).(structFields{ii}) = Solvers.AbstractField.copyRest( ...
+                                    targetObj(i).(propNames{j}).(structFields{ii}), srcObj.(propNames{j}).(structFields{ii}));
                             end
                         else
-                            % Non-scalar properties copied as a vector
-                            targetObj(i).(propNames{j})(2:end) = srcObj.(propNames{j})(2:end);
+                            targetObj(i).(propNames{j}) = Solvers.AbstractField.copyRest( ...
+                                targetObj(i).(propNames{j}), srcObj.(propNames{j}));
                         end
 
                     elseif opts.copyMode == "continue"
@@ -280,62 +282,30 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                                 % Determine obstruction wall id
                                 wallID = srcObj.inputSet.obs(1).WALL;
 
-                                %Determine obstruction diameter
-                                obsPerim = srcObj.inputSet.obs(1).DIAMETER;
-                                
                                 %Determine perimeter of wall obs is on
                                 wallPerim = srcObj.inputSet.geometry.PERIM(wallID);
 
                                 %Wake perimeter
-                                wakeWidth = targetObj.inputSet.geometry.PERIM(wallID +1);
-                                
-                                %Determine ratio of obs perim to wall perim
-                                perimRatio = obsPerim/wallPerim;
+                                wakeWidth = targetObj(i).inputSet.geometry.PERIM(wallID +1);
 
                                 % Split srcVal at wallID to 2
                                 % ex. if wallID ==1 , targetVal(:,[1,2])
                                 % will correspond to srcVal(:,1)
                                 srcVal = srcObj(i).(propNames{j})(end,:);
 
-                                %First check if the object we are copying is film, if so we will apply obstruction closure relations 
-                                if isa(srcObj, 'Solvers.ThreeField.Film')
-                                    if propNames{j} == 'W' 
-                                        %Closure relations for mass division at the obstruction
-                                        switch srcObj.inputSet.model.OBSWSPLIT
-                                            case InputEnums.OBSWSPLIT.COEFFICIENT
-                                            %Assume mass split at obstruction is a scalar value
-                                            massSplit = srcObj.inputSet.model.OBSWSPLITCOEF;      %Assign coefficient for ratio of incipient mass that enters wake
-    
-                                            case InputEnums.OBSWSPLIT.BASEFILM
-                                            %Assume all base film travels into the wake with assumed Nusselt velocity profile. Use BASEYPLUS to set cutoff for where basefilm ends. 
-                                            film = srcObj;                                      %Film object for previous solution
-                                            model = srcObj.inputSet.model;                      %model object for previous solution
-                                            yplusBase = model.BASEYPLUS;                        % Y plus value base film is assumed to end at
-                                            baseThick_array = film.YPLUS2THICK(yplusBase);      % Array of base film thickness's for last simulation
-                                            baseThick = baseThick_array(end,wallID);            % Base film thickness at end of the last solution for the wall with the obs on it 
-    
-                                            thick_array = film.THICK;                           %Film thickness's of last solution
-                                            thick = thick_array(end,wallID);                    %Film thickness at end of last soluation for the wall with the obs on it
-
-                                            eta = baseThick/thick;                              % Ratio of basefilm thickness to film thickness
-                                            eta = min(eta, 1);                                  % Base film cannot be thicker than the film: limits massSplit to <= 1 for every profile
-                                            switch srcObj.inputSet.model.VELPROFILE
-                                                case InputEnums.VELPROFILE.NUSSELT
-                                                    massSplit = (3*eta^2 - eta^3)/2;                    % Ratio of mass in basefilm to totall mass according to Nusselt velocity profile
-                                                case InputEnums.VELPROFILE.LINEAR
-                                                    massSplit = eta^2;                                  % Assumed linear velocity profile 
-                                                case InputEnums.VELPROFILE.UNIFORM
-                                                    massSplit = eta;                                    % Assume constant velocity profile
-                                            end
-                                           
-                                        end
-                                        %Ratio of mass that enters wake to total mass
-                                        wakeMassRatio= massSplit * perimRatio;
+                                %First check if the object we are copying is film, if so we will apply obstruction closure relations
+                                isFilm = isa(srcObj, 'Solvers.ThreeField.Film');
+                                if isFilm && any(strcmp(propNames{j}, {'W','U'})) && isempty(wakeMassRatio)
+                                    %Ratio of mass that enters wake to total mass (used by both W and U)
+                                    wakeMassRatio = Solvers.AbstractField.obstructionWakeMassRatio(srcObj(i), wallID);
+                                end
+                                if isFilm
+                                    if strcmp(propNames{j}, 'W')
                                         %Create array of ratios of mass in each track to total mass on wall
                                         massSplitRatios= [1-wakeMassRatio,wakeMassRatio];
                                         %Multiply incoming total mass by split ratios to determine mass in each track
                                         targetVal = [srcVal(:,1:wallID-1), repmat(srcVal(:,wallID),1,2).*massSplitRatios, srcVal(:,wallID+1:end)];
-                                    elseif propNames{j} == 'U'
+                                    elseif strcmp(propNames{j}, 'U')
                                         %Scale velocity value according to equilibriums model assumption (tau_i = tau_w)
                                         %This is not meant to be exact but, rather to initialize the velocity post obs to a more representative value than the pre obs velocity
                                         
@@ -379,5 +349,71 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
 
     end
 
-end
+    methods (Static, Access = protected)
 
+        function wakeMassRatio = obstructionWakeMassRatio(film, wallID)
+            %OBSTRUCTIONWAKEMASSRATIO Fraction of the film flow on wall
+            % wallID that enters the wake track behind the obstruction.
+            %
+            % wakeMassRatio = massSplit * (obstruction diameter / wall
+            % perimeter), with massSplit from model.OBSWSPLIT:
+            %
+            % - COEFFICIENT: massSplit = model.OBSWSPLITCOEF
+            % - BASEFILM:    fraction of the film flow in the base film
+            %   (below y+ = model.BASEYPLUS) for the velocity profile
+            %   model.VELPROFILE, at the outlet of the previous segment
+
+            model = film.inputSet.model;
+            perimRatio = film.inputSet.obs(1).DIAMETER/film.inputSet.geometry.PERIM(wallID);
+
+            switch model.OBSWSPLIT
+                case InputEnums.OBSWSPLIT.COEFFICIENT
+                    %Assume mass split at obstruction is a scalar value
+                    massSplit = model.OBSWSPLITCOEF;                       %Assign coefficient for ratio of incipient mass that enters wake
+
+                case InputEnums.OBSWSPLIT.BASEFILM
+                    %Assume all base film travels into the wake. Use BASEYPLUS to set cutoff for where basefilm ends.
+                    baseThick_array = film.YPLUS2THICK(model.BASEYPLUS);   % Array of base film thickness's for last simulation
+                    baseThick = baseThick_array(end,wallID);               % Base film thickness at end of the last solution for the wall with the obs on it
+                    thick_array = film.THICK;                              %Film thickness's of last solution
+                    thick = thick_array(end,wallID);                       %Film thickness at end of last soluation for the wall with the obs on it
+
+                    eta = baseThick/thick;                                 % Ratio of basefilm thickness to film thickness
+                    eta = min(eta, 1);                                     % Base film cannot be thicker than the film: limits massSplit to <= 1 for every profile
+                    switch model.VELPROFILE
+                        case InputEnums.VELPROFILE.NUSSELT
+                            massSplit = (3*eta^2 - eta^3)/2;               % Ratio of mass in basefilm to totall mass according to Nusselt velocity profile
+                        case InputEnums.VELPROFILE.LINEAR
+                            massSplit = eta^2;                             % Assumed linear velocity profile
+                        case InputEnums.VELPROFILE.UNIFORM
+                            massSplit = eta;                               % Assume constant velocity profile
+                        otherwise
+                            error('AbstractFieldError:obstructionWakeMassRatio', ...
+                                'VELPROFILE %s is not implemented for OBSWSPLIT = BASEFILM.', string(model.VELPROFILE));
+                    end
+
+                otherwise
+                    error('AbstractFieldError:obstructionWakeMassRatio', ...
+                        'OBSWSPLIT %s is not implemented.', string(model.OBSWSPLIT));
+            end
+
+            wakeMassRatio = massSplit * perimRatio;
+        end
+
+        function dst = copyRest(dst, src)
+            %COPYREST Copy all but the inlet values from src into dst
+            %
+            % Axial arrays (more than one row) keep their first row for
+            % every wall: dst(2:end,:) = src(2:end,:). Row vectors and
+            % scalars use dst(2:end) = src(2:end).
+
+            if size(dst,1) > 1
+                dst(2:end,:) = src(2:end,:);
+            else
+                dst(2:end) = src(2:end);
+            end
+        end
+
+    end
+
+end

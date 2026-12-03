@@ -317,7 +317,7 @@ classdef Base < Solvers.AbstractFilm
 
             if nargin < 3, zIdx = (1:base(1).NZ).'; end
 
-            deltaU = base.film.wave.U(zIdx) - base.U(zIdx);
+            deltaU = base.film.wave.U(zIdx,:) - base.U(zIdx,:);
             Fwavemass = base.MWAVE(drop,zIdx).*deltaU; % [N/m^2]
 
             Fwavemass = base.mix.AFDISTR(0,Fwavemass,zIdx);
@@ -606,7 +606,8 @@ classdef Base < Solvers.AbstractFilm
                     if opts.all
                         targetObj(1).(propNames{j}) = srcObj.(propNames{j});
                     else
-                        targetObj(1).(propNames{j})(2:end) = srcObj.(propNames{j})(2:end);
+                        targetObj(1).(propNames{j}) = Solvers.AbstractField.copyRest( ...
+                            targetObj(1).(propNames{j}), srcObj.(propNames{j}));   % keep the inlet row of every wall
                     end
                 end
 

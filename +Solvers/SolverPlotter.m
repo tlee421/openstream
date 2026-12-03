@@ -19,8 +19,10 @@ classdef SolverPlotter < handle
 
     properties (Access=protected)
 
-        fh                   (1,1)  matlab.ui.Figure                                          % Figure handle
-        th                   (1,1)  matlab.graphics.layout.TiledChartLayout                   % Tiled layout handle
+        % Empty defaults: a (1,1) graphics property without a default
+        % makes MATLAB create a stray figure when the class is loaded
+        fh                          matlab.ui.Figure {mustBeScalarOrEmpty}                    = matlab.ui.Figure.empty                    % Figure handle
+        th                          matlab.graphics.layout.TiledChartLayout {mustBeScalarOrEmpty} = matlab.graphics.layout.TiledChartLayout.empty % Tiled layout handle
         ahs                         matlab.graphics.axis.Axes                                 % Array of axes handles
         isAnimation          (1,1)  logical                                   = false         % Flag indicating if animation is enabled
         animationTitleFormat (1,1)  string                                    = ""            % Format string for animation title
@@ -749,8 +751,10 @@ classdef SolverPlotter < handle
                     drawnow limitrate;
                     new_ylim = ylim(ah);
                 else
-                    % Select YData for current plotter.WallIdx
-                    if size(YData,2) > 1
+                    % Select YData for current plotter.WallIdx (per-wall
+                    % arrays only; vectors such as the [ymin ymax] of a
+                    % vertical line are used as they are)
+                    if ~isvector(YData)
                         YData = YData(:,plotter.WallIdx); 
                     end
                     new_ylim = [min(ah.UserData.ylim(1), min(YData)) max(ah.UserData.ylim(2), max(YData))];

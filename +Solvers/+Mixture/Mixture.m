@@ -46,9 +46,9 @@ classdef Mixture < Solvers.AbstractField
 
     end
 
-    properties (SetAccess=?Solvers.AbstractSolver, GetAccess=?Solvers.AbstractPhase)
+    properties (SetAccess=?Solvers.AbstractSolver, GetAccess={?Solvers.AbstractPhase, ?Solvers.AbstractSolver})
 
-        DZ             (1,1) double  {mustBeNumeric}                       = 0                    % Axial step size [m]
+        DZ            (1,1) double  {mustBeNumeric}                       = 0                    % Axial step size [m]
         inputSet                     {isa(inputSet,'Inputs.InputSet')}                            % :class:`Inputs.InputSet` object
         fluid                        {isa(fluid,'Inputs.FluidProperties')}                        % :class:`Inputs.FluidProperties` object
         mixFull
@@ -1234,7 +1234,7 @@ classdef Mixture < Solvers.AbstractField
                      Tbv     = max(fld.TSAT,mix.T(zIdx));
              end
 
-             Tbv = repmat(Tbv,geom.NWALL);
+             if size(Tbv,2) == 1, Tbv = repmat(Tbv,1,geom.NWALL); end      % one column per wall
              
              % Switch to full single-phase vapor
              %TODO: Check how transition should be performed (xeq = 1, min(htc), etc)
@@ -2203,7 +2203,7 @@ classdef Mixture < Solvers.AbstractField
                     afFnc = reshape(afFnc, size(zIdx));
                     return
                 end
-                zIdx = zIdx + mix.solver.zIdx_offset;
+                zIdx = zIdx + mix.solver.zIdx_offset - 1;                  % subset node 1 is full node zIdx_offset
                 afFnc = mix.mixFull.AFFNC(zIdx);
                 return
             end
@@ -2256,6 +2256,83 @@ classdef Mixture < Solvers.AbstractField
 
             tf = ~isempty(mix.mixFull) && ...
                  abs(mix.DZ - mix.mixFull.DZ) > 1E-12*max(mix.DZ, mix.mixFull.DZ);
+        end
+
+        function subsetWallData(mix, rows, zOld, zNew)
+            %SUBSETWALLDATA Cut the per-wall data of a subset mixture to its nodes.
+            %
+            % Used by :meth:`Solvers.Mixture.MixtureSolver.subset`. The
+            % mixture relaxation (MRM) and near-wall (NEARWALL) terms, the
+            % wall heat transfer transition flags and the per-wall cached
+            % solution arrays are cut to the subset rows of the full
+            % solution. If zOld and zNew are given (resampled subset), they
+            % are then interpolated from the subset nodes zOld onto zNew:
+            % linearly for numeric values, nearest node for flags.
+
+            resample = nargin > 2;
+            for name = ["MRM", "NEARWALL"]
+                s = mix.(name);
+                for f = string(fieldnames(s)).'
+                    s.(f) = cutRows(s.(f));
+                end
+                mix.(name) = s;
+            end
+            for name = ["cbt", "mfbt", "chf", "relaxtevap", "relaxtcond", "nearwalltrelax"]
+                mix.(name) = cutRows(mix.(name));
+            end
+
+            function v = cutRows(v)
+                if isempty(v) || size(v,1) < max(rows)
+                    return
+                end
+                v = v(rows,:);
+                if resample
+                    if islogical(v)
+                        v = interp1(zOld, double(v), zNew, 'nearest') > 0.5;
+                    else
+                        v = interp1(zOld, v, zNew);
+                    end
+                end
+            end
+        end
+
+        function splitWall(mix, wallIdx, inputSetSplit)
+            %SPLITWALL Split wall wallIdx of the mixture into two tracks.
+            %
+            % Used by the obstruction (two-track) solver, see
+            % :meth:`Solvers.Mixture.MixtureSolver.splitWall`.
+            % inputSetSplit is the mixture InputSet with the geometry of the
+            % split walls: wall wallIdx of the original geometry becomes
+            % walls wallIdx and wallIdx+1. Per-wall intensive data (heat
+            % flux, enthalpies, qualities, temperatures, flags) are copied
+            % to both tracks; per-wall flow rates are divided between the
+            % tracks in proportion to their perimeters.
+
+            trackPerims = inputSetSplit.geometry.PERIM(wallIdx:wallIdx+1);
+            ratio = trackPerims./sum(trackPerims);
+            nwall = mix.inputSet.geometry.NWALL;                           % number of walls before the split
+
+            dup = @(v) [v(:,1:wallIdx-1), v(:,wallIdx), v(:,wallIdx), v(:,wallIdx+1:end)];
+            spl = @(v) [v(:,1:wallIdx-1), v(:,wallIdx).*ratio(1), v(:,wallIdx).*ratio(2), v(:,wallIdx+1:end)];
+            isPerWall = @(v) ~isempty(v) && size(v,2) == nwall;
+
+            mix.HFLUX = dup(mix.HFLUX);
+            for name = ["cbt", "mfbt", "chf", "relaxtevap", "relaxtcond", "nearwalltrelax"]
+                if isPerWall(mix.(name)), mix.(name) = dup(mix.(name)); end
+            end
+
+            % Explicit lists: with a single wall, per-wall and per-node
+            % arrays have the same shape
+            mrm = mix.MRM;
+            for f = reshape(intersect(["X","HV","TV"], string(fieldnames(mrm))), 1, []), mrm.(f) = dup(mrm.(f)); end
+            if isfield(mrm, 'WV'), mrm.WV = spl(mrm.WV); end
+            mix.MRM = mrm;
+            nw = mix.NEARWALL;
+            for f = reshape(intersect(["H","HFLUX","XEQ"], string(fieldnames(nw))), 1, []), nw.(f) = dup(nw.(f)); end
+            if isfield(nw, 'W'), nw.W = spl(nw.W); end
+            mix.NEARWALL = nw;
+
+            mix.inputSet = inputSetSplit;
         end
         
     end

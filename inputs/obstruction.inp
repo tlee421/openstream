@@ -11,3 +11,10 @@ DIAMETER  ! Shape diameter [m]             > 2.5E-3
 RLOCATION ! Relative location on the wall  > 0.8 0.5
 END
 
+ID        ! Obstruction ID                 > LARGEOBS_W3
+WALL      ! Wall index                     > 3
+SHAPE     ! Base shape                     > CIRCLE
+DIAMETER  ! Shape diameter [m]             > 2.5E-3
+RLOCATION ! Relative location on the wall  > 0.8 0.5
+END
+

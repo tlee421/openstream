@@ -1233,6 +1233,14 @@ classdef MixtureSolver < Solvers.AbstractSolver
             %
             % This function ensures robust handling of out-of-bound values
             % by using extrapolation and fallback strategies.
+            %
+            % A single sample (e.g. one WMESH cell spanning the whole
+            % length) is a uniform distribution.
+
+            if isscalar(x)
+                interpOut = repmat(reshape(y, 1, []), numel(mix.Z), 1);
+                return
+            end
 
             interpOut = interp1(x, ...
                 y, ...
@@ -1348,6 +1356,13 @@ classdef MixtureSolver < Solvers.AbstractSolver
                     end
                 end
 
+                % Per-wall data (MRM, NEARWALL, flags, cached arrays)
+                if resample
+                    mixCopy.subsetWallData(subset_zIdx, zOld, zNew);
+                else
+                    mixCopy.subsetWallData(subset_zIdx);
+                end
+
                 % Interpolate onto the resampled nodes
                 if resample
                     Solvers.Mixture.MixtureSolver.resampleMixture(mixCopy, propNames, zOld, zNew, dzNew, dzRatio);
@@ -1401,6 +1416,13 @@ classdef MixtureSolver < Solvers.AbstractSolver
                     end
                 end
 
+                % Per-wall data (MRM, NEARWALL, flags, cached arrays)
+                if resample
+                    mixCopy.subsetWallData(subset_zIdx, zOld, zNew);
+                else
+                    mixCopy.subsetWallData(subset_zIdx);
+                end
+
                 % Interpolate onto the resampled nodes
                 if resample
                     Solvers.Mixture.MixtureSolver.resampleMixture(mixCopy, propNames, zOld, zNew, dzNew, dzRatio);
@@ -1422,6 +1444,45 @@ classdef MixtureSolver < Solvers.AbstractSolver
                 solverSubset.DZ = dzNew;
             end
 
+        end
+
+        function splitWall(mixSolver, wallIdx, newPerims)
+            %SPLITWALL Split wall wallIdx into two tracks (two-track obstruction solver).
+            %
+            %   mixSolver.splitWall(wallIdx, newPerims) changes the
+            %   solution of this (subset) mixture solver to a geometry in
+            %   which wall wallIdx is split in two tracks, walls wallIdx
+            %   and wallIdx+1. newPerims are the wall perimeters after the
+            %   split (NWALL+1 values); the two track perimeters must add
+            %   up to the perimeter of the original wall.
+            %
+            %   The mixture objects get a copy of their InputSet with the
+            %   split geometry; their per-wall data are split with
+            %   :meth:`Solvers.Mixture.Mixture.splitWall`. The boundary
+            %   condition heat flux and power distribution of the split
+            %   wall are copied to both tracks. Mixture quantities are not
+            %   recomputed: the un-obstructed solution is kept.
+
+            mixArr = [mixSolver.mixtureInit(:); mixSolver.mixture(:)];
+            oldPerims = mixArr(1).inputSet.geometry.PERIM;
+            if numel(newPerims) ~= numel(oldPerims)+1 || ...
+                    abs(sum(newPerims(wallIdx:wallIdx+1)) - oldPerims(wallIdx)) > 1E-9*oldPerims(wallIdx)
+                error("MIXTURESOLVER:splitWallError", ...
+                    "The two track perimeters must add up to the perimeter of wall %d (%g m).", wallIdx, oldPerims(wallIdx));
+            end
+
+            % Mixture InputSet with the split geometry (one copy, shared
+            % by all mixture objects as the original one was)
+            inputSetSplit = mixArr(1).inputSet.copy();
+            inputSetSplit.geometry.setProperty("PERIM", newPerims);
+            for k = 1:numel(mixArr)
+                mixArr(k).splitWall(wallIdx, inputSetSplit);
+            end
+
+            % Boundary conditions: NZ x NWALL x NTIME
+            dup = @(v) cat(2, v(:,1:wallIdx-1,:), v(:,wallIdx,:), v(:,wallIdx,:), v(:,wallIdx+1:end,:));
+            mixSolver.boundaryConditions.HFLUX  = dup(mixSolver.boundaryConditions.HFLUX);
+            mixSolver.boundaryConditions.WPOWER = dup(mixSolver.boundaryConditions.WPOWER);
         end
 
     end

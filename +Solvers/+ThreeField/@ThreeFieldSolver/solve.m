@@ -143,7 +143,9 @@ function solver(solveINIT)
                 
                 % Film mass conservation
                 Mtot = film(tIdx).MTOT(drop(tIdx),zIdx);                                            % [kg/s/m^2] Mass exchange terms with film
-                Wfnew = Ufiter.*(Wfups+Wfold./Ufold.*DZ./DT+geom.PERIM.*Mtot.*DZ)./(Ufiter+DZ./DT); % [kg/s] Update film mass flow rate
+                mfold = Wfold./Ufold;                                                               % [kg/m] Film mass per unit length at previous time step
+                mfold(~isfinite(mfold)) = 0;                                                        % no film velocity (e.g. dry wall): no stored film mass
+                Wfnew = Ufiter.*(Wfups+mfold.*DZ./DT+geom.PERIM.*Mtot.*DZ)./(Ufiter+DZ./DT);        % [kg/s] Update film mass flow rate
                 film(tIdx).W(zIdx,:) = (1-options.RELAXWF).*Wfiter+options.RELAXWF.*Wfnew;          % [kg/s] Apply relaxation
 
                 if model.POSFILM
@@ -166,16 +168,22 @@ function solver(solveINIT)
                         
                     case InputEnums.MOMENTFILM.FULL
                     % Full film momentum conservation
-                        thick = max(abs(film(tIdx).THICK(zIdx)),model.THINFILMTHICK);                      % [m] Film thickness
-                        if thick>model.THINFILMTHICK
+                    % (per wall: thin films use the complete equilibrium model)
+                        thick = max(abs(film(tIdx).THICK(zIdx)),model.THINFILMTHICK);                      % [m] Film thickness (1 x NWALL)
+                        isThick = thick>model.THINFILMTHICK;
+                        Ufnew = Ufiter;
+                        if any(isThick)
                             Fftot = film(tIdx).FTOT(drop(tIdx),zIdx);                                      % [N/m^2] Momentum exchange terms with film
                             Unew = (Ufups.*Ufiter+Ufold.*DZ./DT+Fftot.*DZ./(RHOF.*thick))./(Ufiter+DZ/DT); % [m/s] Update velocity
                             Unew = min(max(Unew,0),mix(tIdx).liquid.U(zIdx));                              % [m/s] Keep within realistic bounds to help convergence
-                            film(tIdx).U(zIdx,:) = (1-options.RELAXUF).*Ufiter+options.RELAXUF.*Unew;      % [m/s] Apply relaxation
-                            film(tIdx).U(zIdx,:) = mix(tIdx).AFDISTR(mix(tIdx).liquid.U(zIdx),film(tIdx).U(zIdx,:),zIdx);
-                        else
-                            film(tIdx).U(zIdx,:) = film(tIdx).UEQUIL(drop(tIdx),zIdx);                     % [m/s] Complete equilibrium model for thin film
+                            Unew = (1-options.RELAXUF).*Ufiter+options.RELAXUF.*Unew;                      % [m/s] Apply relaxation
+                            Ufnew = mix(tIdx).AFDISTR(mix(tIdx).liquid.U(zIdx),Unew,zIdx);
                         end
+                        if ~all(isThick)
+                            Uequil = film(tIdx).UEQUIL(drop(tIdx),zIdx);                                   % [m/s] Complete equilibrium model for thin film (changes film U while iterating)
+                            Ufnew(~isThick) = Uequil(~isThick);
+                        end
+                        film(tIdx).U(zIdx,:) = Ufnew;
                 end
                 
                 % Drop mass conservation
