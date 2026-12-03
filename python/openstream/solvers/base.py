@@ -192,7 +192,7 @@ class AbstractField:
 
     def _split_wall_value(self, tgt, name, src2):
         """Obstruction wall split of the last-node value (see AbstractField.m)."""
-        from .three_field.film import Film
+        from .three_field.fields import Film
 
         obs = self.inputSet.obs
         wallID = obs.wallIndex
