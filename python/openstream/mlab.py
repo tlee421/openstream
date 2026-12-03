@@ -41,10 +41,29 @@ def row(x) -> np.ndarray:
     return a.reshape(1, -1)
 
 
+_ARANGE_CACHE: dict = {}
+
+
 def idx(z, n: int) -> np.ndarray:
-    """Normalise an axial index argument to a 1-D 0-based int array."""
+    """Normalise an axial index argument to a 1-D 0-based int array.
+
+    Hot path: integer numpy arrays are returned unchanged; the "all nodes"
+    range is cached (read-only).
+    """
+    if type(z) is np.ndarray:
+        k = z.dtype.kind
+        if k == "i" or k == "u":
+            return z if z.ndim == 1 else z.ravel()
+        if k == "b":
+            return np.flatnonzero(z.ravel())
+        return z.astype(int).ravel()
     if z is None:
-        return np.arange(n)
+        a = _ARANGE_CACHE.get(n)
+        if a is None:
+            a = np.arange(n)
+            a.setflags(write=False)
+            _ARANGE_CACHE[n] = a
+        return a
     if isinstance(z, (int, np.integer)):
         return np.array([int(z)])
     a = np.asarray(z)

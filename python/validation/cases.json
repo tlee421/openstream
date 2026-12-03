@@ -1,0 +1,492 @@
+[
+ {
+  "name": "mix_T1",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL1",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2A",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2A_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2B",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2B",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2B_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2B",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2C",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2C",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2C_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2C",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2D",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2D",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2D_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2D",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2E",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2E",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2E_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2E",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2F",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2F",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2F_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2F",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2G",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2G",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T2G_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL2G",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T8A",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL8A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T8B",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL8B",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T8C",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL8C",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T8E_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL1",
+  "optionsID": "TUTORIAL8E",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_T8F_tr",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL1",
+  "optionsID": "TUTORIAL8F",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "twf_T3A",
+  "solver": "TWOFLUID",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL3A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "twf_T3A_tr",
+  "solver": "TWOFLUID",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL3A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "twf_T3B",
+  "solver": "TWOFLUID",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL3B",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "twf_T3B_tr",
+  "solver": "TWOFLUID",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL3B",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T4A",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL4A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T4B",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL4B",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T4C",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL4C",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T4D",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL4D",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T4E",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL4E",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T4F",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL4F",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T4A_tr",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL4A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "ff_T5A",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL5A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "ff_T5B",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL5B",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "ff_T5C",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL5C",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "ff_T5D",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL5D",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "ff_T5E",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL5E",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial1.inp",
+  "obsID": ""
+ },
+ {
+  "name": "ff_T5A_tr",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL5A",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_T1_tr",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL1",
+  "optionsID": "DEFAULT",
+  "geometryID": "TUTORIAL1",
+  "bcFile": "inputs/tutorial2_transient.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_crossflow",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL1",
+  "optionsID": "DEFAULT",
+  "geometryID": "CROSSFLOWTEST",
+  "bcFile": "inputs/crossflowtest.inp",
+  "obsID": ""
+ },
+ {
+  "name": "mix_crossflow",
+  "solver": "MIXTURE",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL1",
+  "optionsID": "DEFAULT",
+  "geometryID": "CROSSFLOWTEST",
+  "bcFile": "inputs/crossflowtest.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_mfval_preobs",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "MFVALS",
+  "optionsID": "DEFAULT",
+  "geometryID": "MFVAL_pre_obs",
+  "bcFile": "inputs/bc_mfval_pre_obs.inp",
+  "obsID": ""
+ },
+ {
+  "name": "ff_mfval_preobs",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "MFVALS",
+  "optionsID": "DEFAULT",
+  "geometryID": "MFVAL_pre_obs",
+  "bcFile": "inputs/bc_mfval_pre_obs.inp",
+  "obsID": ""
+ },
+ {
+  "name": "tf_mfval_regime3",
+  "solver": "THREEFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "MFVALS",
+  "optionsID": "DEFAULT",
+  "geometryID": "MFVAL_dev",
+  "bcFile": "inputs/bc_Regime3_c.inp",
+  "obsID": ""
+ },
+ {
+  "name": "obs_empirical",
+  "solver": "OBSTRUCTION",
+  "modelsFile": "python/validation/inputs/models_obs_variants.inp",
+  "modelID": "OBS_EMPIRICAL",
+  "optionsID": "OBS",
+  "geometryID": "MFVAL_obs",
+  "bcFile": "inputs/bc_mfval_obs.inp",
+  "obsID": "LARGEOBS"
+ },
+ {
+  "name": "obs_twotrack",
+  "solver": "OBSTRUCTION",
+  "modelsFile": "python/validation/inputs/models_obs_variants.inp",
+  "modelID": "OBS_TWOTRACK",
+  "optionsID": "OBS",
+  "geometryID": "MFVAL_obs",
+  "bcFile": "inputs/bc_mfval_obs.inp",
+  "obsID": "LARGEOBS"
+ },
+ {
+  "name": "obs_obswidth",
+  "solver": "OBSTRUCTION",
+  "modelsFile": "python/validation/inputs/models_obs_variants.inp",
+  "modelID": "OBS_OBSWIDTH",
+  "optionsID": "OBS",
+  "geometryID": "MFVAL_obs",
+  "bcFile": "inputs/bc_mfval_obs.inp",
+  "obsID": "LARGEOBS"
+ },
+ {
+  "name": "obs_nnodeswake",
+  "solver": "OBSTRUCTION",
+  "modelsFile": "python/validation/inputs/models_obs_variants.inp",
+  "modelID": "OBS_NNODESWAKE",
+  "optionsID": "OBS",
+  "geometryID": "MFVAL_obs",
+  "bcFile": "inputs/bc_mfval_obs.inp",
+  "obsID": "LARGEOBS"
+ },
+ {
+  "name": "obs_linear",
+  "solver": "OBSTRUCTION",
+  "modelsFile": "python/validation/inputs/models_obs_variants.inp",
+  "modelID": "OBS_LINEAR",
+  "optionsID": "OBS",
+  "geometryID": "MFVAL_obs",
+  "bcFile": "inputs/bc_mfval_obs.inp",
+  "obsID": "LARGEOBS"
+ },
+ {
+  "name": "obs_rod",
+  "solver": "OBSTRUCTION",
+  "modelsFile": "python/validation/inputs/models_obs_variants.inp",
+  "modelID": "OBS_TWOTRACK",
+  "optionsID": "OBS",
+  "geometryID": "MFVAL_obs",
+  "bcFile": "inputs/bc_mfval_obs.inp",
+  "obsID": "ROD"
+ }
+]

@@ -200,3 +200,130 @@ class ObstructionSolver(AbstractSolver):
         WL_wake = WL[:, wallIdx + 1]
         w_wake = iwake.geometry.PERIM[wallIdx + 1]
         return w_wake * (WL_wake < model.WLDRY).astype(float)
+
+
+    # ------------------------------------------------------------------
+    # Plotting
+    # ------------------------------------------------------------------
+    def plotz(self, tIdx=None, display=("HFLUX", "W", "U"), wall=1, show=False, **opts):
+        """Merge the axial plots of the three segments into one figure per tile.
+
+        The post-obstruction segment has two tracks: the free stream (wall
+        ``obs.WALL``) and the wake (the following wall).
+        """
+        import matplotlib.pyplot as plt
+        from ...plotting.plotter import fieldName2plotStyle
+        from ...plotting.solver_plots import Ctx, _table, _wanted
+
+        display = [display] if isinstance(display, str) else list(display)
+        segNames = ["Pre-obstruction", "Along obstruction", "Free stream", "Wake"]
+        filmColors = ["#0072BD", "#D95319", "#EDB120", "#7E2F8E"]
+        wallIdx = self.originalInputset.obs.wallIndex
+        tiles, _, _ = _table(self.solutionSets[0].solver)
+        figs = []
+        for keys, ttl, ylabel, curves in tiles:
+            if not _wanted(keys, display):
+                continue
+            fig, ax = plt.subplots(num=f"Obstruction solver - {ttl}", figsize=(9, 5))
+            seen = set()
+            for si, ss in enumerate(self.solutionSets):
+                sol = ss.solver
+                c = Ctx(sol, 0 if tIdx is None else int(tIdx))
+                c.dTemp = 0.0
+                z = np.arange(sol.NZ)
+                Zs = np.asarray(sol.Z).ravel()
+                tracks = [(wallIdx, segNames[si])] if si < 2 else [(wallIdx, segNames[2]), (wallIdx + 1, segNames[3])]
+                for fn, field, dname, ann, cond in curves:
+                    if cond is not None:
+                        continue
+                    try:
+                        data = np.atleast_2d(np.asarray(fn(c, z), dtype=float))
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if data.shape[0] == 1 and z.size > 1:
+                        data = data.T
+                    for k, (w, segName) in enumerate(tracks):
+                        y = data[:, min(w, data.shape[1] - 1)]
+                        st = fieldName2plotStyle(field)
+                        if field.upper() == "FILM":
+                            col = filmColors[min(si + k, 3)]
+                            ax.plot(Zs, y, color=col, linestyle="-", marker="o", markersize=3, label=f"Film - {segName}")
+                        else:
+                            name = dname or field
+                            ax.plot(Zs, y, color=st["Color"], linestyle=st["LineStyle"], marker=st["Marker"],
+                                    markersize=3, label=name if name not in seen else "_nolegend_")
+                            seen.add(name)
+            for b in self.axialBounds[1:3]:
+                ax.axvline(b, color="#808080", linestyle="--")
+            ax.set_title(ttl)
+            ax.set_xlabel("Axial position [m]")
+            ax.set_ylabel(ylabel)
+            ax.grid(True)
+            ax.legend(loc="best", fontsize=8)
+            figs.append(fig)
+        if show:
+            plt.show()
+        return figs
+
+    def plotWallTemperature(self, zSel=None, show=False):
+        """Wall temperature on the wetted surface and a cross-section (port of plotWallTemperature)."""
+        import matplotlib.pyplot as plt
+        from matplotlib.widgets import Slider
+
+        if not self.htSolution or "temperature" not in self.htSolution:
+            raise RuntimeError("Wall heat transfer solution has not been computed yet, please run obsSolver.solveWallHT() first")
+        T = self.htSolution["temperature"]
+        x = self.htSolution["xfull"] * 100
+        y = self.htSolution["y"] * 100
+        numZ = T.shape[2]
+        L = self.solutionSets[2].inputSet.geometry.LENGTH
+        zn = np.linspace(0, L, numZ) * 100
+        xu, ui = np.unique(x, return_index=True)
+        TN = T[:, -1, :]
+        vmin, vmax = float(np.min(T)), float(np.max(T))
+        fig = plt.figure("Wall Temperature Distribution", figsize=(10, 8))
+        axt = fig.add_axes([0.10, 0.58, 0.75, 0.36])
+        axb = fig.add_axes([0.10, 0.22, 0.75, 0.28])
+        cs = axt.contourf(zn, xu, TN[ui, :], 50, cmap="inferno", vmin=vmin, vmax=vmax)
+        fig.colorbar(cs, ax=axt, label="Temperature (C)")
+        axt.set_xlabel("Axial Position z (cm)")
+        axt.set_ylabel("Lateral Position x (cm)")
+        axt.set_title("Temperature on Wetted Surface [C]")
+        z0 = numZ // 2 if zSel is None else int(zSel)
+        vl = axt.axvline(zn[z0], color="w", linestyle="--")
+        state = {"cs": None}
+
+        def draw(k):
+            if state["cs"] is not None:
+                for coll in getattr(state["cs"], "collections", []):
+                    coll.remove()
+                try:
+                    state["cs"].remove()
+                except Exception:  # noqa: BLE001
+                    pass
+            state["cs"] = axb.contourf(xu, y, T[ui, :, k].T, 20, cmap="inferno", vmin=vmin, vmax=vmax)
+            axb.set_title(f"Cross-Section at z = {zn[k]:.2f} cm (node {k + 1})")
+            vl.set_xdata([zn[k], zn[k]])
+            fig.canvas.draw_idle()
+
+        axb.set_xlabel("Lateral Position x (cm)")
+        axb.set_ylabel("Wall-Normal Position y (cm)")
+        draw(z0)
+        sax = fig.add_axes([0.15, 0.08, 0.70, 0.03])
+        sl = Slider(sax, "Axial Node", 1, numZ, valinit=z0 + 1, valstep=1)
+        sl.on_changed(lambda v: draw(int(v) - 1))
+        fig._os_slider = sl
+        if show:
+            plt.show()
+        return fig
+
+    def plott(self, *a, **k):
+        import warnings
+        warnings.warn("plott not yet available within obstruction branch")
+
+    def plotzt(self, **opts):
+        figs = []
+        for ss in self.solutionSets:
+            if ss.solver is not None:
+                figs.append(ss.solver.plotzt(**opts))
+        return figs

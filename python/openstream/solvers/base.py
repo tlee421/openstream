@@ -104,6 +104,22 @@ class AbstractSolver:
         new = _copy.copy(self)
         return new
 
+    # --- plotting (see openstream.plotting.solver_plots) -----------------
+    def plotz(self, tIdx=None, **opts):
+        """Axial distributions. ``tIdx`` is 0-based. Options mirror MATLAB plotz."""
+        from ..plotting.solver_plots import plotz
+        return plotz(self, tIdx, **opts)
+
+    def plott(self, zIdx=None, **opts):
+        """Time distributions at axial node ``zIdx`` (0-based, default last node)."""
+        from ..plotting.solver_plots import plott
+        return plott(self, zIdx, **opts)
+
+    def plotzt(self, **opts):
+        """Space-time distributions."""
+        from ..plotting.solver_plots import plotzt
+        return plotzt(self, **opts)
+
     @staticmethod
     def CreateITR(NZ, ITRFields=("N", "DW", "DU")):
         return CreateITR(NZ, ITRFields)
