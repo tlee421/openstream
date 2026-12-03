@@ -31,6 +31,14 @@ for c = 1:numel(caseNames)
             is = mkInput(inp, tmpDir, 'TUTORIAL1','DEFAULT','TUTORIAL1','bc_tutorial1.inp');
             m = Solvers.Mixture.MixtureSolver(is); m.solve();
             s = Solvers.ThreeField.ThreeFieldSolver(is, m); s.solve();
+        case 'tut1_twf'
+            is = mkInput(inp, tmpDir, 'TUTORIAL1','DEFAULT','TUTORIAL1','bc_tutorial1.inp');
+            m = Solvers.Mixture.MixtureSolver(is); m.solve();
+            s = Solvers.TwoFluid.TwoFluidSolver(is, m); s.solve();
+        case 'tut1_ff'
+            is = mkInput(inp, tmpDir, 'TUTORIAL1','DEFAULT','TUTORIAL1','bc_tutorial1.inp');
+            m = Solvers.Mixture.MixtureSolver(is); m.solve();
+            s = Solvers.FourField.FourFieldSolver(is, m); s.solve();
         case 'obs_mfval'
             is = Inputs.InputSet( ...
                 modelFilePath = fullfile(inp,'models.inp'), modelID = 'MFVALS', ...

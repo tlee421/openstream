@@ -72,7 +72,7 @@ class MixtureSolver(AbstractSolver):
             m.Z = self.Z
             m.NTIME = self.NTIME
             m.DT = self.DT
-            m.TIME = float(self.TIME[t, 0])
+            m.TIME = np.float64(self.TIME[t, 0])
             m.TIDX = t + 1
             m.HFLUX = bc["HFLUX"][:, :, t].reshape(NZ, -1, order="F").copy()
             m.DP = copy_struct(DP)
@@ -85,9 +85,9 @@ class MixtureSolver(AbstractSolver):
             m.mfbt = np.zeros((NZ, NWALL), dtype=bool)
             m.liquid = Liquid(m)
             m.vapor = Vapor(m)
-            m.W = np.full((NZ, 1), float(bc["MFLOW"][t]))
-            m.P = np.full((NZ, 1), float(bc["PRESSURE"][t]))
-            m.H = np.full((NZ, 1), float(bc["HIN"][t]))
+            m.W = np.full((NZ, 1), np.float64(bc["MFLOW"][t]))
+            m.P = np.full((NZ, 1), np.float64(bc["PRESSURE"][t]))
+            m.H = np.full((NZ, 1), np.float64(bc["HIN"][t]))
             xeq0 = fmax(0, m.XEQ())
             m.MRM["WV"] = xeq0 * m.WWALL()
             m.MRM["X"] = np.tile(xeq0, (1, NWALL))
@@ -114,7 +114,7 @@ class MixtureSolver(AbstractSolver):
         # MATLAB initTIME = 0:dt:dt*(n-1)
         tinit = colon(0.0, dt, dt * (n - 1))
         for i, m in enumerate(self.mixtureInit):
-            m.TIME = float(tinit[i])
+            m.TIME = np.float64(tinit[i])
         self.STATE = SolverState.UNSOLVED
 
     # ------------------------------------------------------------------
@@ -125,7 +125,7 @@ class MixtureSolver(AbstractSolver):
         NWALL = inp.geometry.NWALL
         out = {}
         for p in ["TIME", "PRESSURE", "HIN", "MFLOW", "POWER"]:
-            y = np.array([float(np.asarray(getattr(b, p)).ravel()[0]) for b in bcs])
+            y = np.array([np.float64(np.asarray(getattr(b, p)).ravel()[0]) for b in bcs])
             out[p] = np.asarray(self.timeInterpolate(y), dtype=float).ravel()
         # Wall power in space (per bc step): (NZ, NWALL)
         WZ = []
@@ -151,7 +151,7 @@ class MixtureSolver(AbstractSolver):
         return self
 
     def timeInterpolate(self, y):
-        bct = np.array([float(np.asarray(b.TIME).ravel()[0]) for b in self.inputSet.bc])
+        bct = np.array([np.float64(np.asarray(b.TIME).ravel()[0]) for b in self.inputSet.bc])
         if bct.size == 1:
             return y
         return interp1(bct, y, self.TIME.ravel(), self.inputSet.options.TIMEINTERP.lower())
@@ -194,9 +194,9 @@ class MixtureSolver(AbstractSolver):
         bc["HFLUX"] = bc["HFLUX"][sl, :, :]
         sub.boundaryConditions = bc
 
-        resample = numNodes is not None and np.size(numNodes) > 0 and float(numNodes) != subsetSize
+        resample = numNodes is not None and np.size(numNodes) > 0 and np.float64(numNodes) != subsetSize
         if resample:
-            numNodes = float(numNodes)
+            numNodes = np.float64(numNodes)
             if numNodes < 2 or numNodes != round(numNodes):
                 raise ValueError("MIXTURESOLVER:SubsetNumNodesError numNodes must be an integer of at least 2.")
             numNodes = int(numNodes)
@@ -328,37 +328,37 @@ class MixtureSolver(AbstractSolver):
             for z in range(1, self.NZ):
                 zi = np.array([z])
                 LHGR = mt.LHGR(zi)
-                Wold = float(mp.W[z, 0])
-                Uold = float(mp.U(zi)[0, 0])
+                Wold = np.float64(mp.W[z, 0])
+                Uold = np.float64(mp.U(zi)[0, 0])
                 UPold = mp.UP(zi)
                 MCTold = mp.MCT(zi)
-                Hold = float(mp.H[z, 0])
-                ECTold = float(mp.ECT(zi)[0, 0])
-                Uvold = float(mp.vapor.U(zi)[0, 0])
+                Hold = np.float64(mp.H[z, 0])
+                ECTold = np.float64(mp.ECT(zi)[0, 0])
+                Uvold = np.float64(mp.vapor.U(zi)[0, 0])
                 Wvold = mp.MRM["WV"][z, :].copy()
                 Hvold = mp.MRM["HV"][z, :].copy()
 
                 for itr in range(1, MAXITER + 1):
-                    Witer = float(mt.W[z, 0])
-                    Piter = float(mt.P[z, 0])
-                    Hiter = float(mt.H[z, 0])
-                    U = float(mt.U(zi)[0, 0])
+                    Witer = np.float64(mt.W[z, 0])
+                    Piter = np.float64(mt.P[z, 0])
+                    Hiter = np.float64(mt.H[z, 0])
+                    U = np.float64(mt.U(zi)[0, 0])
 
-                    Wnew = (float(mt.W[z - 1, 0]) + Wold / Uold * DZ / DT) / (1 + DZ / U / DT)
+                    Wnew = (np.float64(mt.W[z - 1, 0]) + Wold / Uold * DZ / DT) / (1 + DZ / U / DT)
                     mt.setW(z, (1 - options.RELAXWM) * Witer + options.RELAXWM * Wnew)
 
-                    Pnew = float(mt.P[z - 1, 0]) + float(mt.DPTOT(UPold, MCTold, zi)[0, 0])
+                    Pnew = np.float64(mt.P[z - 1, 0]) + np.float64(mt.DPTOT(UPold, MCTold, zi)[0, 0])
                     mt.P[z, 0] = (1 - options.RELAXPM) * Piter + options.RELAXPM * Pnew
 
-                    dECT = -(float(mt.ECT(zi)[0, 0]) - ECTold) / DT
-                    Hnew = ((float(mt.H[z - 1, 0]) + DZ / float(mt.W[z, 0]) * (dECT + float(np.sum(LHGR)))
+                    dECT = -(np.float64(mt.ECT(zi)[0, 0]) - ECTold) / DT
+                    Hnew = ((np.float64(mt.H[z - 1, 0]) + DZ / np.float64(mt.W[z, 0]) * (dECT + np.float64(np.sum(LHGR)))
                              + Hold / U * DZ / DT) / (1 + DZ / U / DT))
                     mt.setH(z, (1 - options.RELAXHM) * Hiter + options.RELAXHM * Hnew)
 
                     if MRMmodel:
                         Wviter = mt.MRM["WV"][z, :].copy()
                         Hviter = mt.MRM["HV"][z, :].copy()
-                        Uv = float(mt.vapor.U(zi)[0, 0])
+                        Uv = np.float64(mt.vapor.U(zi)[0, 0])
                         WVeq = (mt.WWALL(zi) * mt.XEQ(zi)).ravel()
                         relaxt = mt.RELAXT(zi).ravel()
                         if options.MRMTIMEINT == "EULER":
@@ -380,7 +380,7 @@ class MixtureSolver(AbstractSolver):
                             Hvwall[WV <= 1e-8] = 0
                             D[WV <= 1e-8] = 0
                             if model.INTTRANSH == "BULK":
-                                hl = float(mt.liquid.H(zi)[0, 0])
+                                hl = np.float64(mt.liquid.H(zi)[0, 0])
                             else:
                                 hl = fluid[tIdx].HF
                             a = Uv / DZ + D / relaxt
@@ -391,14 +391,14 @@ class MixtureSolver(AbstractSolver):
                         mt.MRM["WV"][z, :] = (1 - options.RELAXWV) * Wviter + options.RELAXWV * Wvnew
                         mt.MRM["X"][z, :] = mt.MRM["WV"][z, :] / mt.WWALL(zi).ravel()
                         Hvnew = fmax(fluid[tIdx].HG, Hvnew)
-                        Hvnew = fmax(float(mt.H[z, 0]), Hvnew)
+                        Hvnew = fmax(np.float64(mt.H[z, 0]), Hvnew)
                         mt.MRM["HV"][z, :] = (1 - options.RELAXHV) * Hviter + options.RELAXHV * Hvnew
                         dWv = np.abs(mt.MRM["WV"][z, :] - Wviter)
                         dHv = np.abs(mt.MRM["HV"][z, :] - Hviter)
 
-                    dW = abs(float(mt.W[z, 0]) - Witer)
-                    dP = abs(float(mt.P[z, 0]) - Piter)
-                    dH = abs(float(mt.H[z, 0]) - Hiter)
+                    dW = abs(np.float64(mt.W[z, 0]) - Witer)
+                    dP = abs(np.float64(mt.P[z, 0]) - Piter)
+                    dH = abs(np.float64(mt.H[z, 0]) - Hiter)
                     conv = (dW < options.ERRORW and dP < options.ERRORP and dH < options.ERRORH
                             and bool(np.all(np.asarray(dWv) < options.ERRORW))
                             and bool(np.all(np.asarray(dHv) < options.ERRORH)))
@@ -416,7 +416,7 @@ class MixtureSolver(AbstractSolver):
                 trelax = mt.NEARWALLTRELAX(zi).ravel()
                 HEQ = mt.HNEARWALLEQ(zi).ravel()
                 HPSold = mp.NEARWALL["H"][z, :].copy()
-                Hrate = (mt.LHGR(zi) / (float(mt.RHO(zi)[0, 0]) * mt.ANEARWALL())).ravel()
+                Hrate = (mt.LHGR(zi) / (np.float64(mt.RHO(zi)[0, 0]) * mt.ANEARWALL())).ravel()
                 HF = fluid[tIdx].HF
                 HG = fluid[tIdx].HG
                 NW = mt.NEARWALL
@@ -430,29 +430,29 @@ class MixtureSolver(AbstractSolver):
                 NW["HFLUX"][z, :] = (-(HEQ - NW["H"][z, :]) * mt.WNEARWALL(zi).ravel() / U / trelax
                                      / geom.PERIM)
                 NW["XEQ"][z, :] = (NW["H"][z, :] - HF) / (HG - HF)
-                wbulk = float(mt.W[z, 0]) - float(np.sum(NW["W"][z, :]))
-                hbulk = (float(mt.W[z, 0]) * float(mt.H[z, 0]) - float(np.sum(NW["W"][z, :] * NW["H"][z, :]))) / wbulk
+                wbulk = np.float64(mt.W[z, 0]) - np.float64(np.sum(NW["W"][z, :]))
+                hbulk = (np.float64(mt.W[z, 0]) * np.float64(mt.H[z, 0]) - np.float64(np.sum(NW["W"][z, :] * NW["H"][z, :]))) / wbulk
                 NW["WBULK"][z, :] = wbulk
                 NW["HBULK"][z, :] = hbulk
                 NW["XBULK"][z, :] = (hbulk - HF) / (HG - HF)
 
                 parts = mt.DPPARTS(UPold, MCTold, zi)
-                mt.DP["Grav"][z, 0] = -float(parts["GRAV"][0, 0])
-                mt.DP["Wall"][z, 0] = -float(parts["WALL"][0, 0])
-                mt.DP["Acc_z"][z, 0] = -float(parts["ACCZ"][0, 0])
-                mt.DP["Acc_t"][z, 0] = -float(parts["ACCT"][0, 0])
-                mt.DP["Acc_s"][z, 0] = -float(parts["ACCS"][0, 0])
-                mt.DP["K"][z, 0] = -float(parts["K"][0, 0])
-                mt.DP["Tot"][z, 0] = -float(parts["TOT"][0, 0])
+                mt.DP["Grav"][z, 0] = -np.float64(parts["GRAV"][0, 0])
+                mt.DP["Wall"][z, 0] = -np.float64(parts["WALL"][0, 0])
+                mt.DP["Acc_z"][z, 0] = -np.float64(parts["ACCZ"][0, 0])
+                mt.DP["Acc_t"][z, 0] = -np.float64(parts["ACCT"][0, 0])
+                mt.DP["Acc_s"][z, 0] = -np.float64(parts["ACCS"][0, 0])
+                mt.DP["K"][z, 0] = -np.float64(parts["K"][0, 0])
+                mt.DP["Tot"][z, 0] = -np.float64(parts["TOT"][0, 0])
 
-                Uz = float(mt.U(zi)[0, 0])
-                UPz = float(mt.UP(zi)[0, 0])
-                UPm = float(mt.UP(np.array([z - 1]))[0, 0])
+                Uz = np.float64(mt.U(zi)[0, 0])
+                UPz = np.float64(mt.UP(zi)[0, 0])
+                UPm = np.float64(mt.UP(np.array([z - 1]))[0, 0])
                 mt.MDER["U_z"][z, 0] = Uz * (UPz - UPm) / DZ
-                mt.MDER["U_t"][z, 0] = (UPz - float(UPold[0, 0])) / DT
+                mt.MDER["U_t"][z, 0] = (UPz - np.float64(UPold[0, 0])) / DT
                 mt.MDER["U"][z, 0] = mt.MDER["U_z"][z, 0] + mt.MDER["U_t"][z, 0]
-                mt.MDER["H_z"][z, 0] = Uz * (float(mt.H[z, 0]) - float(mt.H[z - 1, 0])) / DZ
-                mt.MDER["H_t"][z, 0] = (float(mt.H[z, 0]) - Hold) / DT
+                mt.MDER["H_z"][z, 0] = Uz * (np.float64(mt.H[z, 0]) - np.float64(mt.H[z - 1, 0])) / DZ
+                mt.MDER["H_t"][z, 0] = (np.float64(mt.H[z, 0]) - Hold) / DT
                 mt.MDER["H"][z, 0] = mt.MDER["H_z"][z, 0] + mt.MDER["H_t"][z, 0]
 
                 mt.ITR["N"][z, 0] = itr

@@ -22,6 +22,16 @@ switch cls
         s.drop = exportDrop(obj.drop);
         s.dropInit = exportDrop(obj.dropInit);
         s.mix = osx_export(obj.mixSolver);
+    case 'Solvers.TwoFluid.TwoFluidSolver'
+        s.Z = obj.Z; s.TIME = obj.TIME;
+        s.liquid = exportDrop(obj.liquid); s.liquidInit = exportDrop(obj.liquidInit);
+        s.vapor = exportDrop(obj.vapor); s.vaporInit = exportDrop(obj.vaporInit);
+    case 'Solvers.FourField.FourFieldSolver'
+        s.Z = obj.Z; s.TIME = obj.TIME;
+        s.film = exportWave(obj.film); s.filmInit = exportWave(obj.filmInit);
+        s.base = exportWave([obj.film.base]); s.baseInit = exportWave([obj.filmInit.base]);
+        s.wave = exportWave([obj.film.wave]); s.waveInit = exportWave([obj.filmInit.wave]);
+        s.drop = exportDrop(obj.drop); s.dropInit = exportDrop(obj.dropInit);
     case 'Solvers.Obstruction.ObstructionSolver'
         s.axialBounds = obj.axialBounds;
         s.axialBoundIndices = obj.axialBoundIndices;
@@ -92,6 +102,20 @@ for t = 1:numel(dArr)
     e.TIME = d.TIME;
     e.W = d.W; e.U = d.U; e.H = d.H;
     e.ITR = d.ITR;
+    if isempty(out), out = e; else, out(t) = e; end
+end
+end
+
+function out = exportWave(wArr)
+out = struct([]);
+for t = 1:numel(wArr)
+    w = wArr(t);
+    e = struct();
+    props = properties(w);
+    for k = 1:numel(props)
+        v = w.(props{k});
+        if isnumeric(v) || isstruct(v), e.(props{k}) = v; end
+    end
     if isempty(out), out = e; else, out(t) = e; end
 end
 end

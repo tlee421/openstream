@@ -68,7 +68,7 @@ class ThreeFieldSolver(AbstractSolver):
             flm.mix = mix
             drp.DZ = self.DZ
             flm.NZ, flm.DZ, flm.Z = NZ, self.DZ, self.Z
-            flm.NTIME, flm.DT, flm.TIME, flm.TIDX = self.NTIME, self.DT, float(self.TIME[t, 0]), t + 1
+            flm.NTIME, flm.DT, flm.TIME, flm.TIDX = self.NTIME, self.DT, np.float64(self.TIME[t, 0]), t + 1
             for p in ["NZ", "Z", "NTIME", "DT", "TIME", "TIDX", "inputSet", "fluid", "mix"]:
                 setattr(drp, p, getattr(flm, p))
 
@@ -89,7 +89,7 @@ class ThreeFieldSolver(AbstractSolver):
 
             drp.W = np.full((NZ, 1), e0 * mix.OAFWL())
             drp.W = drp.W + mix.W - mix.W[mix.OAFIDX(), 0]
-            flm.setrows("W", 0, (float(mix.liquid.W(0)[0, 0]) - float(drp.W[0, 0])) * geom.PERIM / np.sum(geom.PERIM))
+            flm.setrows("W", 0, (np.float64(mix.liquid.W(0)[0, 0]) - np.float64(drp.W[0, 0])) * geom.PERIM / np.sum(geom.PERIM))
             flm.W = flm.W[0:1, :] + np.cumsum(flm.MEVAP, axis=0) * geom.PERIM * self.DZ
             flm.W = fmax(0, flm.W)
             drp.W = mix.liquid.W() - np.sum(flm.W, axis=1, keepdims=True)
@@ -118,12 +118,12 @@ class ThreeFieldSolver(AbstractSolver):
         tinit = colon(0.0, dt, dt * (n - 1))
         for i in range(n):
             f = self.filmInit[i]
-            f.TIME, f.DT, f.NTIME, f.TIDX = float(tinit[i]), dt, n, i + 1
+            f.TIME, f.DT, f.NTIME, f.TIDX = np.float64(tinit[i]), dt, n, i + 1
             f.mix = self.mixSolver.mixtureInit[-1].copy()
-            f.mix.TIME, f.mix.DT, f.mix.NTIME, f.mix.TIDX = float(tinit[i]), dt, n, i + 1
+            f.mix.TIME, f.mix.DT, f.mix.NTIME, f.mix.TIDX = np.float64(tinit[i]), dt, n, i + 1
             d = self.dropInit[i]
             d.mix = f.mix
-            d.TIME, d.DT, d.NTIME, d.TIDX = float(tinit[i]), dt, n, i + 1
+            d.TIME, d.DT, d.NTIME, d.TIDX = np.float64(tinit[i]), dt, n, i + 1
         self.STATE = SolverState.UNSOLVED
 
     # ------------------------------------------------------------------
@@ -134,7 +134,7 @@ class ThreeFieldSolver(AbstractSolver):
         nwall = self.inputSet.geometry.NWALL
         perim = self.inputSet.geometry.PERIM
         z = np.array([int(zIdx)])
-        W = float(mix.liquid.W(z)[0, 0])
+        W = np.float64(mix.liquid.W(z)[0, 0])
         Wd, delta = [], []
         err = np.inf
         k = 0
@@ -142,7 +142,7 @@ class ThreeFieldSolver(AbstractSolver):
             if k == 1:
                 Wd.append(0.5 * W)
             elif k == 2:
-                Wd.append((0.7 - float(delta[0] > 0) * 0.4) * W)
+                Wd.append((0.7 - np.float64(delta[0] > 0) * 0.4) * W)
             else:
                 dd = np.diff(np.array(delta)) / np.diff(np.array(Wd))
                 if np.all(dd > 0):
@@ -151,7 +151,7 @@ class ThreeFieldSolver(AbstractSolver):
                     ok = ~np.isnan(dl)
                     x = dl[ok]
                     if x.size >= 2 and np.unique(x).size == x.size and np.all(np.isfinite(x)):
-                        val = float(interp1(x, wv[ok], np.array([0.0]), "linear", "extrap")[0])
+                        val = np.float64(interp1(x, wv[ok], np.array([0.0]), "linear", "extrap")[0])
                         Wd.append(max(min(val, W), 0))
                     else:
                         Wd.append(max(min(Wd[-1] * (1 - 20 * delta[-1]), W), 0))
@@ -162,14 +162,14 @@ class ThreeFieldSolver(AbstractSolver):
                     Wd.append(max(min(Wd[-1] * (1 - 20 * delta[-1]), W), 0))
                     errMax = errMax0 * 10
             drp.setrows("W", z, Wd[-1])
-            flm.setrows("W", z, (W - float(drp.W[z[0], 0])) * perim / np.sum(perim))
-            d = (float(drp.MDEP(z, False)[0, 0]) * np.sum(perim)
-                 + float(np.sum(flm.MENT(z) * perim, axis=1)[0]))
+            flm.setrows("W", z, (W - np.float64(drp.W[z[0], 0])) * perim / np.sum(perim))
+            d = (np.float64(drp.MDEP(z, False)[0, 0]) * np.sum(perim)
+                 + np.float64(np.sum(flm.MENT(z) * perim, axis=1)[0]))
             delta.append(d)
             err = abs(d)
             if err < errMax:
                 break
-        e0 = float(drp.W[z[0], 0]) / W
+        e0 = np.float64(drp.W[z[0], 0]) / W
         if err > errMax:
             self.log("\nEquilibrium entrainment ratio at onset of annular flow not converged at node %d after %d iterations. \nLinear mass flux residual = %g kg/s/m; entrained ratio = %g.\n",
                      int(zIdx) + 1, k, err, e0)
@@ -236,13 +236,13 @@ class ThreeFieldSolver(AbstractSolver):
                 Ufold = fp.U[z, :].copy()
                 Wfups = ft.W[z - 1, :].copy()
                 Ufups = ft.U[z - 1, :].copy()
-                Udold = float(dp.U[z, 0])
-                Udups = float(dt_.U[z - 1, 0])
+                Udold = np.float64(dp.U[z, 0])
+                Udups = np.float64(dt_.U[z - 1, 0])
                 for itr in range(1, MAXITER + 1):
                     Wfiter = ft.W[z, :].copy()
                     WLiter = ft.WL(zi).ravel()
                     Ufiter = ft.U[z, :].copy()
-                    Uditer = float(dt_.U[z, 0])
+                    Uditer = np.float64(dt_.U[z, 0])
 
                     Mtot = ft.MTOT(dt_, zi).ravel()
                     Wfnew = Ufiter * (Wfups + Wfold / Ufold * DZ / DT + PERIM * Mtot * DZ) / (Ufiter + DZ / DT)
@@ -262,34 +262,34 @@ class ThreeFieldSolver(AbstractSolver):
                         if np.all(thick > model.THINFILMTHICK):
                             Fftot = ft.FTOT(dt_, zi).ravel()
                             Unew = (Ufups * Ufiter + Ufold * DZ / DT + Fftot * DZ / (RHOF * thick)) / (Ufiter + DZ / DT)
-                            lu = float(mix[tIdx].liquid.U(zi)[0, 0])
+                            lu = np.float64(mix[tIdx].liquid.U(zi)[0, 0])
                             Unew = fmin(fmax(Unew, 0), lu)
                             ft.U[z, :] = (1 - options.RELAXUF) * Ufiter + options.RELAXUF * Unew
                             ft.U[z, :] = np.asarray(mix[tIdx].AFDISTR(lu, ft.U[z:z + 1, :], zi)).ravel()
                         else:
                             ft.U[z, :] = ft.UEQUIL(dt_, zi).ravel()
 
-                    dt_.W[z, 0] = float(mix[tIdx].liquid.W(zi)[0, 0]) - float(np.sum(ft.W[z, :]))
+                    dt_.W[z, 0] = np.float64(mix[tIdx].liquid.W(zi)[0, 0]) - np.float64(np.sum(ft.W[z, :]))
 
                     md = model.MOMENTDROP
                     if md == E.MOMENTDROP.SLIP:
-                        dt_.U[z, 0] = float(dt_.USLIP(zi)[0, 0])
+                        dt_.U[z, 0] = np.float64(dt_.USLIP(zi)[0, 0])
                     elif md == E.MOMENTDROP.ALGEBRAIC:
-                        dt_.U[z, 0] = float(dt_.UALGEBR(ft, zi)[0, 0])
+                        dt_.U[z, 0] = np.float64(dt_.UALGEBR(ft, zi)[0, 0])
                     elif md == E.MOMENTDROP.EQUILIBRIUMS:
-                        dt_.U[z, 0] = float(dt_.UEQUIL(ft, zi, 1)[0, 0])
+                        dt_.U[z, 0] = np.float64(dt_.UEQUIL(ft, zi, 1)[0, 0])
                     elif md == E.MOMENTDROP.EQUILIBRIUM:
-                        dt_.U[z, 0] = float(dt_.UEQUIL(ft, zi)[0, 0])
+                        dt_.U[z, 0] = np.float64(dt_.UEQUIL(ft, zi)[0, 0])
                     elif md == E.MOMENTDROP.FULL:
-                        Fdtot = float(dt_.FTOT(ft, zi)[0, 0])
+                        Fdtot = np.float64(dt_.FTOT(ft, zi)[0, 0])
                         Udnew = (Udups * Uditer + Udold * DZ / DT + Fdtot * DZ / RHOF) / (Uditer + DZ / DT)
                         dt_.U[z, 0] = (1 - options.RELAXUD) * Uditer + options.RELAXUD * Udnew
                         lu = mix[tIdx].liquid.U(zi)
-                        dt_.U[z, 0] = float(mix[tIdx].AFDISTR(lu, dt_.U[z:z + 1, :], zi)[0, 0])
+                        dt_.U[z, 0] = np.float64(mix[tIdx].AFDISTR(lu, dt_.U[z:z + 1, :], zi)[0, 0])
 
                     dWL = np.abs(ft.WL(zi).ravel() - WLiter)
                     dUf = np.abs(ft.U[z, :] - Ufiter)
-                    dUd = abs(float(dt_.U[z, 0]) - Uditer)
+                    dUd = abs(np.float64(dt_.U[z, 0]) - Uditer)
                     if np.all(dWL < options.ERRORWF) and np.all(dUf < options.ERRORUF) and dUd < options.ERRORUD:
                         break
                     elif itr == MAXITER:
