@@ -241,17 +241,18 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
                         targetObj(i).(propNames{j}) = srcObj.(propNames{j});
 
                     elseif opts.copyMode == "rest"
-                        % Partial copy, preserving inlet conditions (index 1)
+                        % Partial copy, preserving inlet conditions (first
+                        % axial row, for every wall)
                         if isstruct(targetObj(i).(propNames{j})) && isscalar(targetObj(i).(propNames{j}))
                             % Scalar structs are copied per field
                             structFields = fieldnames(targetObj(i).(propNames{j}));
                             for ii = 1:length(structFields)
-                                targetObj(i).(propNames{j}).(structFields{ii})(2:end) = ...
-                                    srcObj.(propNames{j}).(structFields{ii})(2:end);
+                                targetObj(i).(propNames{j}).(structFields{ii}) = Solvers.AbstractField.copyRest( ...
+                                    targetObj(i).(propNames{j}).(structFields{ii}), srcObj.(propNames{j}).(structFields{ii}));
                             end
                         else
-                            % Non-scalar properties copied as a vector
-                            targetObj(i).(propNames{j})(2:end) = srcObj.(propNames{j})(2:end);
+                            targetObj(i).(propNames{j}) = Solvers.AbstractField.copyRest( ...
+                                targetObj(i).(propNames{j}), srcObj.(propNames{j}));
                         end
 
                     elseif opts.copyMode == "continue"
@@ -379,5 +380,22 @@ classdef (Abstract) AbstractField < matlab.mixin.Copyable
 
     end
 
-end
+    methods (Static, Access = protected)
 
+        function dst = copyRest(dst, src)
+            %COPYREST Copy all but the inlet values from src into dst
+            %
+            % Axial arrays (more than one row) keep their first row for
+            % every wall: dst(2:end,:) = src(2:end,:). Row vectors and
+            % scalars use dst(2:end) = src(2:end).
+
+            if size(dst,1) > 1
+                dst(2:end,:) = src(2:end,:);
+            else
+                dst(2:end) = src(2:end);
+            end
+        end
+
+    end
+
+end

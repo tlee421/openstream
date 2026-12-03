@@ -342,7 +342,7 @@ classdef (HandleCompatible) Input < dynamicprops & matlab.mixin.Copyable
 
             % Iterate through each field in SOLVERDEPENDENTPROPS
             depPropNames = fields(out.SOLVERDEPENDENTPROPS);
-            for i = length(depPropNames)
+            for i = 1:length(depPropNames)
                 % Name of property
                 depPropName = depPropNames{i};
 

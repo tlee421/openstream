@@ -1234,7 +1234,7 @@ classdef Mixture < Solvers.AbstractField
                      Tbv     = max(fld.TSAT,mix.T(zIdx));
              end
 
-             Tbv = repmat(Tbv,geom.NWALL);
+             if size(Tbv,2) == 1, Tbv = repmat(Tbv,1,geom.NWALL); end      % one column per wall
              
              % Switch to full single-phase vapor
              %TODO: Check how transition should be performed (xeq = 1, min(htc), etc)
@@ -2203,7 +2203,7 @@ classdef Mixture < Solvers.AbstractField
                     afFnc = reshape(afFnc, size(zIdx));
                     return
                 end
-                zIdx = zIdx + mix.solver.zIdx_offset;
+                zIdx = zIdx + mix.solver.zIdx_offset - 1;                  % subset node 1 is full node zIdx_offset
                 afFnc = mix.mixFull.AFFNC(zIdx);
                 return
             end

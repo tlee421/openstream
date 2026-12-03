@@ -45,7 +45,7 @@ function[x_full,y,T_full,T_center,q_bot_full,q_bot_total,q_top_full,q_top_total,
         d(M,1)=-htc_amb*dx/2*T_amb;        
     % internal nodes
         i = repmat(2:(M-1),1,N-2);
-        j=sortrows(repmat(2:(M-1),1,N-2)')';
+        j = repelem(2:(N-1),M-2);                                % row index of each internal node (any M, N)
         C = C+sparse(M*(j-1)+i,M*(j-1)+i,-(2*k*dx/dy+2*k*dy/dx),M*N,M*N);
         C = C+sparse(M*(j-1)+i,M*(j-2)+i,k*dx/dy,M*N,M*N);
         C = C+sparse(M*(j-1)+i,M*(j-1)+i+1,k*dy/dx,M*N,M*N);
