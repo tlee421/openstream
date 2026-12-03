@@ -399,16 +399,12 @@ class Input:
         deps = getattr(out, "SOLVERDEPENDENTPROPS", None)
         if not deps:
             return out
-        # NOTE: MATLAB loops `for i = length(depPropNames)`, i.e. only the
-        # last dependent property is processed.  Reproduced on purpose.
-        names = list(deps.keys())
-        depName = names[-1]
-        dep = deps[depName]
-        if getattr(out, depName) == dep["DEP_FLAG"]:
-            if solverName in dep:
-                object.__setattr__(out, depName, dep[solverName])
-            elif "DEFAULT" in dep:
-                object.__setattr__(out, depName, dep["DEFAULT"])
+        for depName, dep in deps.items():
+            if getattr(out, depName) == dep["DEP_FLAG"]:
+                if solverName in dep:
+                    object.__setattr__(out, depName, dep[solverName])
+                elif "DEFAULT" in dep:
+                    object.__setattr__(out, depName, dep["DEFAULT"])
         return out
 
     def copy(self):

@@ -143,3 +143,32 @@ DRYWAKEWIDTH!                                                               > TW
 WLDRY!                                                                      > 1E-3
 END
 
+
+ID         ! Model ID                                                       > OBS_MESHRECT
+NNODES     !                                                                > 264
+FLUID      ! Fluid ID                                                       > R245fa
+OAFENTRAINED !                                                              > RATIO
+OAFDROPRATIO ! Drop/Liquid mass flow ratio at onset of annular flow         > 0.0001
+DEPOSITION !                                                                > NONE
+ENTRAINMENT !                                                               > NONE
+BASEEQTHICK   ! Equlibrium base film thickness model                        > YPLUS
+EQSTROUHAL   ! Equilibrium strouhal number model                            > MFVAL
+OAFFILMSPLIT  ! Film mass flow split model at onset of annular flow         > EQUILIBRIUM
+OAFBASERATIO  ! Base/Film mass ratio at onset of annular flow [-]           > 0.1
+THINFILMFRIC  ! Wall friction model used for the film                       > TRACE
+RETRANSITION  ! Assumed transition from laminar to turbulent wall friction  > 1000
+MOMENTFILM    ! Film momentum model                                         > ALGEBRAIC
+VAPORFRIC     ! Interfacial friction factor model                           > WALLISTHICK
+OAFTRANSITION !                                                             > 0.1 -0.1
+OBSWSPLIT !                                                                 > BASEFILM
+VELPROFILE !                                                                > NUSSELT
+WAKEWIDTH !                                                                 > LARGEOBS
+BASEYPLUS !                                                                 > 5
+MNODEHT !                                                                   > 125
+NNODEHT !                                                                   > 41
+FILMCROSSFLOW ! Film cros flow model                                        > NONE
+KWALL!                                                                      > 1.2
+DRYWAKEWIDTH!                                                               > TWOTRACK
+WLDRY!                                                                      > 1E-3
+END
+

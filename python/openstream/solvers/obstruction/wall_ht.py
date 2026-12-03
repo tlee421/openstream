@@ -73,9 +73,9 @@ def ftoglass_ann_optim(M, N, W, H, k, lh, q_flux, w_free, htc_wake, htc_free, ht
     C.set(M, M + M, k * dx / (2 * dy))
     C.set(M, M - 1, k * dy / (2 * dx))
     setd(M, -htc_amb * dx / 2 * T_amb)
-    # internal nodes (NOTE: MATLAB builds j from 2:(M-1) as well)
+    # internal nodes
     ii = np.tile(np.arange(2, M), N - 2)
-    jj = np.sort(np.tile(np.arange(2, M), N - 2))
+    jj = np.repeat(np.arange(2, N), M - 2)
     C.add(M * (jj - 1) + ii, M * (jj - 1) + ii, -(2 * k * dx / dy + 2 * k * dy / dx))
     C.add(M * (jj - 1) + ii, M * (jj - 2) + ii, k * dx / dy)
     C.add(M * (jj - 1) + ii, M * (jj - 1) + ii + 1, k * dy / dx)

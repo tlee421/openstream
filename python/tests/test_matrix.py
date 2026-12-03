@@ -14,7 +14,8 @@ import pytest
 from run_matrix import HERE, compare, key_tol, run_case
 
 CASES = json.load(open(HERE / "cases.json"))
-FAST = {"mix_T1", "mix_T2A_tr", "mix_T8A", "twf_T3A", "tf_T4A", "tf_crossflow", "mix_crossflow"}
+FAST = {"mix_T1", "mix_T2A_tr", "mix_T8A", "twf_T3A", "tf_T4A", "tf_crossflow", "mix_crossflow",
+        "ff_crossflow", "obs_meshrect"}
 SELECTED = CASES if os.environ.get("OPENSTREAM_FULL") else [c for c in CASES if c["name"] in FAST]
 
 

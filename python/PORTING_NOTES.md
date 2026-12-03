@@ -58,12 +58,12 @@ quirks are reproduced on purpose and marked `NOTE` in the code.
 
 - `matlab/make_refs_core.m`, `matlab/make_refs_matrix.m`: produce MATLAB
   reference solutions (exported with `osx_export.m`).
-- `cases.json`: 49 cases (tutorials 1 to 8 with steady and transient BCs, all
-  four solver frameworks, multi-wall crossflow, MFVAL geometries, six
+- `cases.json`: 51 cases (tutorials 1 to 8 with steady and transient BCs, all
+  four solver frameworks, multi-wall crossflow, MFVAL geometries, seven
   obstruction variants, one input-error case). `tools/make_cases.py`
   regenerates it.
 - `run_matrix.py`: runs the cases in Python in parallel and compares every
-  exported array. Result: **49/49 pass** (`matrix_summary.txt`).
+  exported array. Result: **51/51 pass** (`matrix_summary.txt`).
 
 Agreement is usually 1e-14 to 1e-16 (normalized maximum difference) and
 about 1e-10 for the obstruction cases (2-D wall conduction, sparse solve).
@@ -91,29 +91,50 @@ matlab -batch "cd python/validation/matlab; make_refs_matrix"
   slightly different property tables).
 - Install: `pip install -e python` (see `pyproject.toml`).
 
-## MATLAB quirks reproduced (selection)
+## MATLAB bugs fixed on this branch (MATLAB and Python alike)
 
-- `Input.applySolverDependentProperties` only processes the last
-  solver-dependent property (`for i = length(...)`).
-- `Mixture.HWALLPOSTCBT` tiles `Tbv` as `repmat(Tbv, NWALL)` (an n-by-n
-  tiling), and the logical-mask assignment that follows uses column-major
-  linear indexing.
-- `Mixture.AFFNC` on a subset uses `zIdx + offset` while `AFDISTR` uses
-  `zIdx + offset - 1`.
-- `RELAXTCOND(zIdx)` and similar getters use linear indexing.
-- `TwoFluid.Vapor.X` ignores its `zIdx` argument (`nargin < 3`).
-- `TwoFluid.Liquid.REV` evaluates vapor properties at the liquid enthalpy.
+These were found while porting. Each is fixed in both the MATLAB code and
+the Python port on `port/python`, so the two still agree.
+
+| Bug | Fix | Affects |
+|---|---|---|
+| `Input.applySolverDependentProperties` looped `for i = length(...)` (last property only) | `for i = 1:length(...)` | nothing yet: `VAPORFRIC` is the only solver-dependent property |
+| Four-field `Film.EQUIL`, `Base.FWAVEMASS`, `Wave` (3 places) used `U(zIdx)` on `(NZ,NWALL)` arrays (wall 1 for every wall) | `U(zIdx,:)` | multi-wall four-field |
+| `AbstractField.copyFlowProperties` "rest" and the four-field `Base.copyFlowProperties` override copied `(2:end)` linearly, overwriting the inlet row of walls 2..N | `AbstractField.copyRest`: `(2:end,:)` for axial arrays | multi-wall four-field (time steps, init) |
+| `Mixture.AFFNC` on a non-resampled subset used `zIdx + offset` (one node downstream; `AFDISTR` and the resampled branch use `offset - 1`) | `zIdx + offset - 1` | direct `AFFNC` calls on a subset only (`AFDISTR` bypassed it) |
+| `Mixture.HWALLPOSTCBT` tiled `Tbv` with `repmat(Tbv, NWALL)`; for twall-dependent `Tbv` every wall got wall 1's vapor temperature | `repmat(Tbv,1,NWALL)` if `Tbv` has one column | multi-wall post-CBT with twall-dependent models |
+| TwoFluid `Liquid.REV` evaluated `RHOV`/`MUV` at the liquid enthalpy | `vapor.H` (as everywhere else) | `PROPERTIES = PSYSTEM` with superheated vapor |
+| TwoFluid `Vapor.X` tested `nargin < 3`, ignoring `zIdx` | `nargin < 2` | none (cost only) |
+| TwoFluid `Liquid.FLOWREGIME` preallocated `NZ` rows for `numel(zIdx)` masks | `zeros(numel(zIdx), NWALL)` | flow-regime plots of a node subset |
+| `ftoglass_ann_optim` built internal-node rows `j` from `2:(M-1)` (correct only for `M = N`) | `j = repelem(2:(N-1), M-2)` | wall conduction with `MNODEHT ≠ NNODEHT` (`M > N` crashed with an index error) |
+
+Cases `ff_crossflow` (four-field, 5 walls, 2 heated; 50 kW,
+`validation/inputs/crossflow_ff.inp`) and `obs_meshrect` (wall mesh
+125 x 41) were added to cover the multi-wall four-field and rectangular-mesh
+fixes. All 49 earlier cases give bit-identical MATLAB results before and
+after the fixes.
+
+Note: with the original `crossflowtest.inp` power (87.5 kW) the four-field
+wave layer dries out on the heated walls (U -> 1e-9 m/s) and the relaxed
+wave-frequency equation becomes ill-conditioned: frequencies grow to ~1e48
+and round-off is amplified ~1e13 per node, in MATLAB and Python alike. That
+input is therefore not usable as a MATLAB-vs-Python comparison.
+
+## MATLAB behaviour reproduced (selection)
+
+- `RELAXTEVAP(zIdx)`, `RELAXTCOND(zIdx)`, `NEARWALLTRELAX(zIdx)` use linear
+  indexing; harmless because the values are per node (same for every wall).
 - `TwoFluid` init copies (`liquidInit`) share the `Mixture` handle of time
   step 1.
 - Four-field `Base`/`Wave` keep the mixture handle of the original film in
   the `filmInit` copies.
 - Four-field `wave.ITR.DF` is created on the fly (the template has `DFW`).
-- `ftoglass_ann_optim` builds internal-node `j` from `2:(M-1)` (correct only
-  for `M = N`).
-- `copyFlowProperties` "rest" copies `(2:end)` with linear indexing, so for
-  multi-wall arrays only element (1,1) is preserved.
+- `copyFlowProperties` "continue" scales `U` with the `wakeMassRatio`
+  computed for `W` in the same call (relies on `W` preceding `U`).
 - SAHAZUBER, EPRI and other model branches follow the MATLAB evaluation order
   exactly (they read cached values computed earlier in the same update).
+- TwoFluid `INTNU = RANZMARSHALL` evaluates `PRANDTLV` at the liquid
+  enthalpy (left as is; possibly intended as saturated-vapor properties).
 
 ## Behavioural differences (documented, intentional)
 
@@ -136,8 +157,8 @@ MATLAB to keep identical results.
 ## Tests and examples
 
 - `tests/`: `pytest python/tests` runs unit checks of the MATLAB built-in
-  ports and 7 fast matrix cases against the MATLAB references (about 1 min).
-  `OPENSTREAM_FULL=1` runs all 49 cases.
+  ports and 9 fast matrix cases against the MATLAB references (about 2 min).
+  `OPENSTREAM_FULL=1` runs all 51 cases.
 - `examples/`: ports of `sandbox/ThreeFieldTest_default.m`,
   `CrossFlowTest_default.m` and `ObsTest_default.m`. Add `--no-show` to save
   PNGs to `examples/outputs/` instead of opening windows. The three-field

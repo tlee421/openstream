@@ -43,15 +43,17 @@ def copy_struct(d):
 
 
 def _linear_rest_assign(dst, src):
-    """MATLAB ``dst(2:end) = src(2:end)`` with column-major linear indexing."""
+    """Copy all but the inlet values (port of ``AbstractField.copyRest``).
+
+    Axial arrays (more than one row) keep their first row, for every wall:
+    ``dst(2:end,:) = src(2:end,:)``. Row vectors and scalars use
+    ``dst(2:end) = src(2:end)``.
+    """
     dst = np.array(dst, copy=True)
     src = np.asarray(src)
-    if dst.ndim <= 1 or (dst.ndim == 2 and min(dst.shape) == 1 and dst.shape[1] == 1):
-        flat_d = dst.reshape(-1, order="F")
-        flat_s = src.reshape(-1, order="F")
-        n = flat_d.size
-        flat_d[1:] = flat_s[1:n]
-        return flat_d.reshape(dst.shape, order="F")
+    if dst.ndim == 2 and dst.shape[0] > 1:
+        dst[1:, :] = src[1:dst.shape[0], :dst.shape[1]]
+        return dst
     flat_d = dst.reshape(-1, order="F").copy()
     flat_s = src.reshape(-1, order="F")
     n = flat_d.size

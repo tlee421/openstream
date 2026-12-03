@@ -22,10 +22,6 @@ fmax = np.fmax
 fmin = np.fmin
 
 
-def lin_take(A, z):
-    return np.asarray(A).reshape(-1, order="F")[z].reshape(-1, 1)
-
-
 class Drop(_Drop3):
     """Four-field drop field (identical to the three-field drop)."""
 
@@ -92,8 +88,7 @@ class Film(AbstractFilm):
         z = self._z(z)
         perim = self.inputSet.geometry.PERIM
         eqb = self.base.EQTHICK(z)
-        # NOTE: base.U(zIdx) uses linear indexing (first wall column)
-        Wb = eqb * lin_take(self.base.U, z) * perim * self.base.fluid.RHOF
+        Wb = eqb * self.base.U[z, :] * perim * self.base.fluid.RHOF
         return fmin(Wb / Wf, 1)
 
     def initializeBaseAndWave(self, WIN=None, ITR=None):
@@ -244,8 +239,7 @@ class Base(_Layer):
 
     def FWAVEMASS(self, drop, z=None):
         z = self._z(z)
-        # NOTE: MATLAB uses linear indexing U(zIdx) here (first wall column)
-        dU = lin_take(self.film.wave.U, z) - lin_take(self.U, z)
+        dU = self.film.wave.U[z, :] - self.U[z, :]
         F = self.MWAVE(drop, z) * dU
         return self.mix.AFDISTR(0, F, z)
 
@@ -406,7 +400,7 @@ class Wave(_Layer):
 
     def FBASEMASS(self, drop, z=None):
         z = self._z(z)
-        dU = lin_take(self.film.base.U, z) - lin_take(self.U, z)
+        dU = self.film.base.U[z, :] - self.U[z, :]
         return self.mix.AFDISTR(0, self.MBASE(drop, z) * dU, z)
 
     def FVAPOR(self, z=None):
@@ -415,14 +409,14 @@ class Wave(_Layer):
 
     def FDRAG(self, z=None):
         z = self._z(z)
-        dU = self.mix.vapor.U(z) - lin_take(self.U, z)
+        dU = self.mix.vapor.U(z) - self.U[z, :]
         F = 0.5 * self.SHAPEFACTOR(z) * self.DRAGCOEF(z) * self.fluid.RHOG * dU ** 2
         F = self.BETA(z) * F
         return self.mix.AFDISTR(0, F, z)
 
     def FSHEAR(self, z=None):
         z = self._z(z)
-        dU = self.mix.vapor.U(z) - lin_take(self.U, z)
+        dU = self.mix.vapor.U(z) - self.U[z, :]
         F = 0.5 * self.CV(z) * self.fluid.RHOG * dU ** 2
         return self.BETA(z) * F
 

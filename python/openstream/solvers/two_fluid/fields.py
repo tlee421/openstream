@@ -1,11 +1,4 @@
-"""Ports of ``+Solvers/+TwoFluid`` Mixture, Liquid, Vapor and REGIMES.
-
-MATLAB quirks reproduced on purpose (marked ``NOTE``):
-* ``Vapor.X`` ignores its ``zIdx`` argument (``nargin < 3`` test).
-* ``Liquid.REV`` evaluates vapor properties at the *liquid* enthalpy.
-* ``FLOWREGIME`` writes masks of size ``len(zIdx)`` into an ``NZ x NWALL``
-  array with linear (column-major) indexing.
-"""
+"""Ports of ``+Solvers/+TwoFluid`` Mixture, Liquid, Vapor and REGIMES."""
 
 from __future__ import annotations
 
@@ -211,9 +204,8 @@ class Liquid(_TFField):
 
     def REV(self, vapor, z=None):
         z = self._z(z)
-        # NOTE: MATLAB evaluates RHOV/MUV at the liquid enthalpy
-        RHOV = self.fluid.RHOV(self.H[z])
-        MUV = self.fluid.MUV(self.H[z])
+        RHOV = self.fluid.RHOV(vapor.H[z])
+        MUV = self.fluid.MUV(vapor.H[z])
         return RHOV * np.abs(self.VR(vapor, z)) * self.L(z) / MUV
 
     def VISC(self, vapor, z=None):
@@ -242,7 +234,7 @@ class Liquid(_TFField):
         geom = self.inputSet.geometry
         XEQ = np.tile(self.mix.XEQ(z), (1, geom.NWALL))
         CBT = self.mix.CBT(z)
-        ids = np.zeros((self.NZ, geom.NWALL))
+        ids = np.zeros((z.size, geom.NWALL))
         ids = _lin_mask_set(ids, XEQ > self.XTR_SUB(), 1)
         ids = _lin_mask_set(ids, XEQ > self.XTR_SAT(), 2)
         ids = _lin_mask_set(ids, XEQ > self.XTR_ITM(), 3)
@@ -435,8 +427,7 @@ class Liquid(_TFField):
 class Vapor(_TFField):
 
     def X(self, z=None):
-        # NOTE: MATLAB tests nargin < 3, so zIdx is always reset to all nodes
-        z = np.arange(self.NZ)
+        z = self._z(z)
         return self.W[z] / self.mix.W(z)
 
     def VF(self, liquid, z=None):

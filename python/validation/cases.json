@@ -480,6 +480,26 @@
   "obsID": "LARGEOBS"
  },
  {
+  "name": "obs_meshrect",
+  "solver": "OBSTRUCTION",
+  "modelsFile": "python/validation/inputs/models_obs_variants.inp",
+  "modelID": "OBS_MESHRECT",
+  "optionsID": "OBS",
+  "geometryID": "MFVAL_obs",
+  "bcFile": "inputs/bc_mfval_obs.inp",
+  "obsID": "LARGEOBS"
+ },
+ {
+  "name": "ff_crossflow",
+  "solver": "FOURFIELD",
+  "modelsFile": "inputs/models.inp",
+  "modelID": "TUTORIAL5A",
+  "optionsID": "DEFAULT",
+  "geometryID": "CROSSFLOWTEST",
+  "bcFile": "python/validation/inputs/crossflow_ff.inp",
+  "obsID": ""
+ },
+ {
   "name": "obs_rod",
   "solver": "OBSTRUCTION",
   "modelsFile": "python/validation/inputs/models_obs_variants.inp",

@@ -25,6 +25,7 @@ blocks = [
     variant('OBS_OBSWIDTH', {'WAKEWIDTH': 'OBSWIDTH', 'OBSWSPLIT': 'COEFFICIENT', 'DRYWAKEWIDTH': 'TWOTRACK'}),
     variant('OBS_NNODESWAKE', {'NNODESWAKE': '80', 'DRYWAKEWIDTH': 'TWOTRACK'}),
     variant('OBS_LINEAR', {'VELPROFILE': 'LINEAR', 'MOMENTFILM': 'EQUILIBRIUMS', 'DRYWAKEWIDTH': 'TWOTRACK'}),
+    variant('OBS_MESHRECT', {'MNODEHT': '125', 'NNODEHT': '41', 'DRYWAKEWIDTH': 'TWOTRACK'}),
 ]
 open('python/validation/inputs/models_obs_variants.inp', 'w').write('\n\n'.join(blocks) + '\n')
 
@@ -64,6 +65,12 @@ add('tf_mfval_regime3', 'THREEFIELD', 'MFVALS', geom='MFVAL_dev', bc='bc_Regime3
 for v in ['OBS_EMPIRICAL', 'OBS_TWOTRACK', 'OBS_OBSWIDTH', 'OBS_NNODESWAKE', 'OBS_LINEAR']:
     add('obs_' + v[4:].lower(), 'OBSTRUCTION', v, options='OBS', geom='MFVAL_obs', bc='bc_mfval_obs.inp',
         modelsFile=V + 'models_obs_variants.inp', obs='LARGEOBS')
+add('obs_meshrect', 'OBSTRUCTION', 'OBS_MESHRECT', options='OBS', geom='MFVAL_obs', bc='bc_mfval_obs.inp',
+    modelsFile=V + 'models_obs_variants.inp', obs='LARGEOBS')
+# 87.5 kW (crossflowtest.inp) dries the wave out on the heated walls, where the
+# wave-frequency equation is ill-conditioned (U -> 0); 50 kW keeps a film on every wall.
+cases.append(dict(name='ff_crossflow', solver='FOURFIELD', modelsFile=I + 'models.inp', modelID='TUTORIAL5A',
+                  optionsID='DEFAULT', geometryID='CROSSFLOWTEST', bcFile=V + 'crossflow_ff.inp', obsID=''))
 add('obs_rod', 'OBSTRUCTION', 'OBS_TWOTRACK', options='OBS', geom='MFVAL_obs', bc='bc_mfval_obs.inp',
     modelsFile=V + 'models_obs_variants.inp', obs='ROD')
 json.dump(cases, open('python/validation/cases.json', 'w'), indent=1)

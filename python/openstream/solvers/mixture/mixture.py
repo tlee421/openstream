@@ -508,8 +508,8 @@ class Mixture(AbstractField):
         Tbv = np.asarray(Tbv, dtype=float)
         if Tbv.ndim < 2:
             Tbv = Tbv.reshape(-1, 1)
-        # MATLAB: Tbv = repmat(Tbv, geom.NWALL) (n x n tiling)
-        Tbv = np.tile(Tbv, (geom.NWALL, geom.NWALL))
+        if Tbv.shape[1] == 1:
+            Tbv = np.tile(Tbv, (1, geom.NWALL))     # one column per wall
         return hwallbt, Tbv
 
     def HWALL(self, twall, z=None):
@@ -847,8 +847,8 @@ class Mixture(AbstractField):
                 af = interp1(np.arange(np.size(afFull), dtype=float), np.asarray(afFull).ravel(),
                              fullIdx0, "linear", "extrap")
                 return af.reshape(-1, 1)
-            # NOTE: MATLAB uses zIdx + offset here (vs offset-1 in AFDISTR)
-            return self.mixFull.AFFNC(z + self.solver.zIdx_offset)
+            # subset node 0 is full node zIdx_offset - 1 (zIdx_offset is 1-based)
+            return self.mixFull.AFFNC(z + self.solver.zIdx_offset - 1)
         m = self.inputSet.model
         geom = self.inputSet.geometry
         p = np.asarray(m.OAFTRANSITION, dtype=float) * (m.NNODES / geom.LENGTH)
