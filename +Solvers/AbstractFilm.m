@@ -677,7 +677,7 @@ classdef (Abstract) AbstractFilm < Solvers.AbstractField
             htc_wake = zeros(length(zIdx), nwall);                         % [zIdx x nwall]
             
             % Boolean masks for each regime (element-wise, covers every [z, wall] pair)
-            mask_dry    = dry;                                             % film is dry, this is determined via the dry boolean
+            mask_dry    = dry | (thick == 0);                              % film is dry: wake dryout model, or no film at all (avoids k/0 = Inf)
             mask_base   = ~mask_dry & (baseThick <= thick);                % base film thinner than film
             mask_thin   = ~mask_dry & (thick < baseThick);                 % film thinner than base film
             

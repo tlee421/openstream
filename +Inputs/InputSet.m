@@ -410,11 +410,28 @@ classdef InputSet
                     tau_grav_array = abs(film.FGRAV);                      % [Pa] array of gravitation force on film
                     tau_grav = tau_grav_array(end, wallIdx);               % [Pa] Area averaged gravitational force on film
 
-                    SWR = tau_i/tau_grav;                                  % Film shear to weight ratio just pre-obs
-                    W_half = (1.475 * Re^0.085 * SWR^0.22)/1000;           % [m] Large Obs wake width closure relation. See NNL FY2025 Task 10 modeling report equation 11
-                                                                           % NOTE: A different Re definition is used in the NNL report (1/4 the value used here), coefficient 
-                                                                           % was changed to 1.475 from 1.66 value in report to reflect this 
-                    wakeTrackPerim = W_half * 2;                           % [m] wake width
+                    if ~(Re > 0 && tau_grav > 0)
+                        % Obstructed wall already dry upstream of the obstruction:
+                        % no film reaches it, so no film wake forms (the correlation
+                        % gives 0*Inf = NaN). Use the obstruction width so the
+                        % two-track solve can continue; both tracks start dry and
+                        % evolve per unit width, so the split does not change the
+                        % wake solution. Note: with DRYWAKEWIDTH = TWOTRACK the dry
+                        % wake width is then reported as the obstruction width,
+                        % although the whole wall is dry.
+                        wakeTrackPerim = spanPositions(3)-spanPositions(2); % [m] wake width
+                        if ~isempty(obj.session)
+                            obj.session.log.log(['WAKEWIDTH = LARGEOBS: wall %u is dry at the ' ...
+                                'obstruction (film Re = %g); wake width set to the obstruction width.\n'], ...
+                                wallIdx, Re);
+                        end
+                    else
+                        SWR = tau_i/tau_grav;                              % Film shear to weight ratio just pre-obs
+                        W_half = (1.475 * Re^0.085 * SWR^0.22)/1000;       % [m] Large Obs wake width closure relation. See NNL FY2025 Task 10 modeling report equation 11
+                                                                           % NOTE: A different Re definition is used in the NNL report (1/4 the value used here), coefficient
+                                                                           % was changed to 1.475 from 1.66 value in report to reflect this
+                        wakeTrackPerim = W_half * 2;                       % [m] wake width
+                    end
             end
 
             % Non-wake perim 

@@ -337,8 +337,8 @@ classdef ObstructionSolver < Solvers.AbstractSolver
 
 
                     wake_ratio_func = -5 + 0.0058*Bo_wake + (6.3325 * Bo_wake.^1.6617)./(0.1719^1.6617 + Bo_wake.^1.6617); %Empirical curve fit for wake ratio as a function of Bo_obs
-                    wake_ratio = max(0, wake_ratio_func);                  %limit wake ratio to a minimum value of 0
-                    wake_ratio(isnan(wake_ratio)) = Inf;                   % Bo = Inf (no film entering the wake): wall-wide dry wake, capped below
+                    wake_ratio_func(isinf(Bo_wake)) = Inf;                 % Bo = Inf (no film entering the wake): the fit gives Inf/Inf = NaN; use a wall-wide dry wake, capped below
+                    wake_ratio = max(0, wake_ratio_func);                  %limit wake ratio to a minimum value of 0 (set Inf first: max(0,NaN) returns 0)
 
                     dryWakeWidth = w_wake * wake_ratio;                    %[m] dry wake width
 
